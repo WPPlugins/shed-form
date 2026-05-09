@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 1.6.21
+Stable tag: 1.6.22
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,7 +119,7 @@ When a form includes a postal code field with auto-fill enabled, this plugin sen
 When the administrator manually clicks the "Update from Cloud" button in the plugin settings, this plugin fetches the latest spam phrase list from the WP Shed server.
 
 * Service: [WP Shed](https://wpshed.jp/)
-* Privacy Policy: [https://wpshed.jp/legal/](https://wpshed.jp/legal/)
+* Privacy Policy: [https://wpshed.jp/privacy/](https://wpshed.jp/privacy/)
 * Terms of Service: [https://wpshed.jp/legal/](https://wpshed.jp/legal/)
 * Data sent: None (one-way download only)
 * When: Only when the administrator explicitly clicks the update button
@@ -134,6 +134,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.6.22 =
+* Fix: Corrected Privacy Policy URL for WP Shed NG Phrase service in Third-Party Services section.
 
 = 1.6.21 =
 * Code quality: Renamed JS global variable `wsfPreview` to `shedformPreview` to comply with WordPress.org prefix requirements.
