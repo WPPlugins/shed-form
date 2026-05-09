@@ -1,0 +1,326 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template file included from shortcode handler; variables are scoped to this view
+
+/**
+ * Variables available:
+ * $form_id, $fields, $errors, $values, $rows, $settings
+ * $layout_style, $label_width, $required_badge, $optional_badge
+ * $required_text, $optional_text, $fields_by_row
+ */
+
+// hidden フィールドを先に収集
+$hidden_fields = array_filter( $fields, fn( $f ) => ( $f['field_type'] ?? '' ) === 'hidden' );
+?>
+<div class="shedform-form-wrap shedform-step-input"<?php
+if ( ( $settings['expiry_enabled'] ?? '0' ) === '1' ) {
+	if ( ! empty( $settings['expiry_end'] ) ) {
+		echo ' data-shedform-expiry-end="' . esc_attr( $settings['expiry_end'] ) . '"';
+	}
+	if ( ! empty( $settings['expiry_after_message'] ) ) {
+		echo ' data-shedform-expiry-msg="' . esc_attr( $settings['expiry_after_message'] ) . '"';
+	}
+}
+?>>
+
+	<?php if ( ! empty( $errors['general'] ) ) : ?>
+		<div class="shedform-error-general">
+			<p><?php echo esc_html( $errors['general'] ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<form method="post" action="" enctype="multipart/form-data">
+		<?php wp_nonce_field( 'shedform_input_' . $form_id, 'shedform_nonce' ); ?>
+		<input type="hidden" name="shedform_step" value="confirm">
+		<input type="hidden" name="shedform_form_id" value="<?php echo esc_attr( $form_id ); ?>">
+		<?php /* ハニーポット: ボットは自動的にここを埋める。正常ユーザーには非表示。 */ ?>
+		<div class="shedform-hp" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" tabindex="-1">
+			<label for="shedform_confirm_name_<?php echo esc_attr( $form_id ); ?>"><?php esc_html_e( 'Please leave this field empty', 'shed-form' ); ?></label>
+			<input type="text" name="shedform_confirm_name" id="shedform_confirm_name_<?php echo esc_attr( $form_id ); ?>" value="" tabindex="-1" autocomplete="off">
+		</div>
+
+		<?php // hidden フィールドを出力（動的変数を解決） ?>
+		<?php foreach ( $hidden_fields as $hf ) :
+			$hf_key = $hf['field_key'];
+			$hf_val = $values[ $hf_key ] ?? '';
+			if ( empty( $hf_val ) ) {
+				$hf_extras  = json_decode( $hf['extras'] ?? '{}', true ) ?: [];
+				$hf_default = $hf['default_value'] ?? $hf_extras['default_value'] ?? '';
+				$hf_val     = shedform_resolve_dynamic_value( $hf_default );
+			}
+		?>
+			<input type="hidden" name="<?php echo esc_attr( $hf_key ); ?>" value="<?php echo esc_attr( $hf_val ); ?>">
+		<?php endforeach; ?>
+
+		<?php
+		// フォーム説明文（入力画面のみ表示）
+		$form_description = $settings['form_description'] ?? '';
+		if ( ! empty( trim( $form_description ) ) ) :
+		?>
+		<div class="shedform-form-description">
+			<?php echo wp_kses_post( $form_description ); ?>
+		</div>
+		<?php endif; ?>
+
+		<?php if ( $layout_style === 'table' ) : ?>
+			<?php // テーブル型レイアウト ?>
+			<table class="shedform-form-table">
+			<?php foreach ( $rows as $row ) :
+				$row_id      = (int) $row['id'];
+				$columns     = $row['columns'] ?? 'full';
+				$row_fields  = $fields_by_row[ $row_id ] ?? [];
+				$row_fields  = array_filter( $row_fields, fn( $f ) => $f['field_type'] !== 'hidden' );
+				if ( empty( $row_fields ) ) continue;
+				$first_field = reset( $row_fields );
+				$row_display_label = ! empty( $row['row_label'] ) ? $row['row_label'] : $first_field['label'];
+				$required    = (bool) $first_field['required'];
+				$distributed = shedform_distribute_row_errors( $form_id, array_values( $row_fields ), $errors );
+				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
+				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
+				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
+				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+			?>
+				<tr class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
+					<th class="shedform-label-cell" style="width: <?php echo esc_attr( $label_width ); ?>">
+						<div class="shedform-label-inner">
+							<span><?php echo esc_html( $row_display_label ); ?></span>
+							<?php echo Shedform_Form::render_badge( $required, $required_badge, $optional_badge, $required_text, $optional_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+						</div>
+					</th>
+					<td class="shedform-field-cell">
+						<div class="shedform-row-wrap">
+							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
+								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
+									<?php foreach ( $row_fields as $field ) : ?>
+										<div class="shedform-col">
+											<?php shedform_render_field_input( $field, $values, $errors ); ?>
+											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
+												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>
+											<?php endif; ?>
+										</div>
+									<?php endforeach; ?>
+								</div>
+							<?php else : ?>
+								<?php shedform_render_field_input( $first_field, $values, $errors ); ?>
+								<?php if ( ! empty( $distributed['individual'][ $first_field['field_key'] ] ) ) : ?>
+									<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $first_field['field_key'] ] ); ?></p>
+								<?php endif; ?>
+							<?php endif; ?>
+							<?php if ( ! empty( $distributed['row'] ) ) : ?>
+								<div class="shedform-row-errors">
+									<?php foreach ( $distributed['row'] as $err_msg ) : ?>
+										<p class="shedform-error-msg"><?php echo esc_html( $err_msg ); ?></p>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+						</div>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</table>
+
+		<?php elseif ( $layout_style === 'stacked' ) : ?>
+			<?php // スタック型レイアウト ?>
+			<div class="shedform-form-stacked">
+			<?php foreach ( $rows as $row ) :
+				$row_id     = (int) $row['id'];
+				$columns    = $row['columns'] ?? 'full';
+				$row_fields = $fields_by_row[ $row_id ] ?? [];
+				$row_fields = array_filter( $row_fields, fn( $f ) => $f['field_type'] !== 'hidden' );
+				if ( empty( $row_fields ) ) continue;
+				$distributed = shedform_distribute_row_errors( $form_id, array_values( $row_fields ), $errors );
+				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
+			?>
+				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>">
+					<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
+						<?php foreach ( $row_fields as $field ) :
+							$key      = $field['field_key'];
+							$required = (bool) $field['required'];
+							$f_extras = json_decode( $field['extras'] ?? '{}', true ) ?: [];
+							$f_cond_hidden = ( ( $f_extras['condition_default'] ?? '' ) === 'hidden' );
+						?>
+							<div class="shedform-col">
+								<div class="shedform-field<?php echo ! empty( $distributed['individual'][ $key ] ) ? ' shedform-has-error' : ''; ?>" data-shedform-field="<?php echo esc_attr( $key ); ?>"<?php if ( $f_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
+									<label class="shedform-label" for="shedform-<?php echo esc_attr( $key ); ?>">
+										<?php echo esc_html( $field['label'] ); ?>
+										<?php echo Shedform_Form::render_badge( $required, $required_badge, $optional_badge, $required_text, $optional_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+									</label>
+									<?php shedform_render_field_input( $field, $values, $errors ); ?>
+									<?php if ( ! empty( $distributed['individual'][ $key ] ) ) : ?>
+										<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $key ] ); ?></p>
+									<?php endif; ?>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<?php if ( ! empty( $distributed['row'] ) ) : ?>
+						<div class="shedform-row-errors">
+							<?php foreach ( $distributed['row'] as $err_msg ) : ?>
+								<p class="shedform-error-msg"><?php echo esc_html( $err_msg ); ?></p>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+			</div>
+
+		<?php elseif ( $layout_style === 'dl' ) : ?>
+			<?php // DL型レイアウト ?>
+			<dl class="shedform-form-dl">
+			<?php foreach ( $rows as $row ) :
+				$row_id      = (int) $row['id'];
+				$columns     = $row['columns'] ?? 'full';
+				$row_fields  = $fields_by_row[ $row_id ] ?? [];
+				$row_fields  = array_filter( $row_fields, fn( $f ) => $f['field_type'] !== 'hidden' );
+				if ( empty( $row_fields ) ) continue;
+				$first_field = reset( $row_fields );
+				$row_display_label = ! empty( $row['row_label'] ) ? $row['row_label'] : $first_field['label'];
+				$required    = (bool) $first_field['required'];
+				$distributed = shedform_distribute_row_errors( $form_id, array_values( $row_fields ), $errors );
+				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
+				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
+				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
+				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+			?>
+				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
+					<div class="shedform-row-dl-inner">
+						<dt class="shedform-dt" style="width: <?php echo esc_attr( $label_width ); ?>">
+							<?php echo esc_html( $row_display_label ); ?>
+							<?php echo Shedform_Form::render_badge( $required, $required_badge, $optional_badge, $required_text, $optional_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+						</dt>
+						<dd class="shedform-dd">
+							<div class="shedform-row-wrap">
+							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
+								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
+									<?php foreach ( $row_fields as $field ) : ?>
+										<div class="shedform-col">
+											<?php shedform_render_field_input( $field, $values, $errors ); ?>
+											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
+												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>
+											<?php endif; ?>
+										</div>
+									<?php endforeach; ?>
+								</div>
+							<?php else : ?>
+								<?php shedform_render_field_input( $first_field, $values, $errors ); ?>
+								<?php if ( ! empty( $distributed['individual'][ $first_field['field_key'] ] ) ) : ?>
+									<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $first_field['field_key'] ] ); ?></p>
+								<?php endif; ?>
+							<?php endif; ?>
+							<?php if ( ! empty( $distributed['row'] ) ) : ?>
+								<div class="shedform-row-errors">
+									<?php foreach ( $distributed['row'] as $err_msg ) : ?>
+										<p class="shedform-error-msg"><?php echo esc_html( $err_msg ); ?></p>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+							</div>
+						</dd>
+					</div>
+				</div>
+			<?php endforeach; ?>
+			</dl>
+
+		<?php else : ?>
+			<?php // インライン型レイアウト ?>
+			<div class="shedform-form-inline">
+			<?php foreach ( $rows as $row ) :
+				$row_id      = (int) $row['id'];
+				$columns     = $row['columns'] ?? 'full';
+				$row_fields  = $fields_by_row[ $row_id ] ?? [];
+				$row_fields  = array_filter( $row_fields, fn( $f ) => $f['field_type'] !== 'hidden' );
+				if ( empty( $row_fields ) ) continue;
+				$first_field = reset( $row_fields );
+				$row_display_label = ! empty( $row['row_label'] ) ? $row['row_label'] : $first_field['label'];
+				$required    = (bool) $first_field['required'];
+				$distributed = shedform_distribute_row_errors( $form_id, array_values( $row_fields ), $errors );
+				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
+				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
+				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
+				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+			?>
+				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
+					<label class="shedform-inline-label" style="width: <?php echo esc_attr( $label_width ); ?>">
+						<?php echo esc_html( $row_display_label ); ?>
+						<?php echo Shedform_Form::render_badge( $required, $required_badge, $optional_badge, $required_text, $optional_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+					</label>
+					<div class="shedform-inline-field">
+						<div class="shedform-row-wrap">
+							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
+								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
+									<?php foreach ( $row_fields as $field ) : ?>
+										<div class="shedform-col">
+											<?php shedform_render_field_input( $field, $values, $errors ); ?>
+											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
+												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>
+											<?php endif; ?>
+										</div>
+									<?php endforeach; ?>
+								</div>
+							<?php else : ?>
+								<?php shedform_render_field_input( $first_field, $values, $errors ); ?>
+								<?php if ( ! empty( $distributed['individual'][ $first_field['field_key'] ] ) ) : ?>
+									<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $first_field['field_key'] ] ); ?></p>
+								<?php endif; ?>
+							<?php endif; ?>
+							<?php if ( ! empty( $distributed['row'] ) ) : ?>
+								<div class="shedform-row-errors">
+									<?php foreach ( $distributed['row'] as $err_msg ) : ?>
+										<p class="shedform-error-msg"><?php echo esc_html( $err_msg ); ?></p>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+						</div>
+					</div>
+				</div>
+			<?php endforeach; ?>
+			</div>
+
+		<?php endif; ?>
+
+		<?php // rowに属さないフィールドのフォールバック ?>
+		<?php if ( ! empty( $fields_by_row[0] ) ) :
+			$orphan_fields = array_filter( $fields_by_row[0], fn( $f ) => $f['field_type'] !== 'hidden' );
+			foreach ( $orphan_fields as $field ) :
+				$key       = $field['field_key'];
+				$required  = (bool) $field['required'];
+				$has_error = ! empty( $errors[ $key ] );
+		?>
+			<div class="shedform-field<?php echo $has_error ? ' shedform-has-error' : ''; ?>" data-shedform-field="<?php echo esc_attr( $key ); ?>">
+				<label class="shedform-label" for="shedform-<?php echo esc_attr( $key ); ?>">
+					<?php echo esc_html( $field['label'] ); ?>
+					<?php echo Shedform_Form::render_badge( $required, $required_badge, $optional_badge, $required_text, $optional_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+				</label>
+				<?php shedform_render_field_input( $field, $values, $errors ); ?>
+				<?php if ( $has_error ) : ?>
+					<p class="shedform-error-msg"><?php echo esc_html( $errors[ $key ] ); ?></p>
+				<?php endif; ?>
+			</div>
+		<?php
+			endforeach;
+		endif; ?>
+
+		<?php
+		$turnstile_active = shedform_turnstile_enabled( $form_id ) && function_exists( 'shedturn_enqueue_script' );
+		if ( $turnstile_active ) :
+			shedturn_enqueue_script();
+		?>
+			<div class="wst-turnstile shedform-turnstile">
+				<div class="cf-turnstile"
+					data-sitekey="<?php echo esc_attr( shedturn_get_site_key() ); ?>"
+					data-theme="<?php echo esc_attr( $settings['turnstile_theme'] ?? 'auto' ); ?>"
+					data-size="<?php echo esc_attr( $settings['turnstile_size'] ?? 'normal' ); ?>"
+					data-callback="shedform_turnstile_ready"
+				></div>
+			</div>
+		<?php endif; ?>
+
+		<div class="shedform-actions">
+			<button type="submit" class="shedform-btn shedform-btn-primary"
+				<?php if ( $turnstile_active ) echo esc_attr( 'disabled' ); ?>>
+				<?php echo esc_html( $settings['btn_confirm'] ?? __( '確認画面へ', 'shed-form' ) ); ?>
+			</button>
+		</div>
+		<?php echo shedform_render_credit(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- function returns escaped HTML ?>
+	</form>
+</div>

@@ -1,0 +1,1565 @@
+<?php
+/**
+ * Plugin Name: Shed Form
+ * Plugin URI:  https://wpshed.jp/plugins/shed-form/
+ * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
+ * Version:     1.6.21
+ * Author:      WP Shed
+ * Author URI:  https://wpshed.jp
+ * License:     GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain: shed-form
+ * Domain Path: /languages
+ * Requires at least: 6.0
+ * Requires PHP: 8.1
+ * Tested up to: 6.9
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'SHEDFORM_VERSION', '1.6.21' );
+define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
+define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
+
+// バージョンチェック・マイグレーション
+add_action( 'plugins_loaded', 'shedform_check_version' );
+function shedform_check_version(): void {
+	// v2.0.0 以降は shedform_version、それ以前は wsf_version に保存されていた
+	$installed = get_option( 'shedform_version', '' );
+	if ( '' === $installed ) {
+		$installed = get_option( 'wsf_version', '0' );
+	}
+
+	if ( version_compare( $installed, SHEDFORM_VERSION, '<' ) ) {
+		shedform_run_migrations( $installed );
+		update_option( 'shedform_version', SHEDFORM_VERSION );
+	}
+}
+
+// DBテーブル作成
+function shedform_create_tables(): void {
+	global $wpdb;
+	$charset_collate = $wpdb->get_charset_collate();
+
+	// shedform_forms
+	$table_forms = $wpdb->prefix . 'shedform_forms';
+	$sql_forms = "CREATE TABLE {$table_forms} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		title varchar(200) NOT NULL,
+		status tinyint(1) NOT NULL DEFAULT 1,
+		created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (id)
+	) {$charset_collate};";
+
+	// shedform_form_rows
+	$table_rows = $wpdb->prefix . 'shedform_form_rows';
+	$sql_rows = "CREATE TABLE {$table_rows} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		form_id bigint(20) unsigned NOT NULL,
+		row_label varchar(200) DEFAULT NULL,
+		columns varchar(20) NOT NULL DEFAULT 'full',
+		sort_order int(11) NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_form_id (form_id)
+	) {$charset_collate};";
+
+	// shedform_form_fields
+	$table_fields = $wpdb->prefix . 'shedform_form_fields';
+	$sql_fields = "CREATE TABLE {$table_fields} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		form_id bigint(20) unsigned NOT NULL,
+		row_id bigint(20) unsigned DEFAULT NULL,
+		col_index tinyint(1) NOT NULL DEFAULT 0,
+		field_key varchar(100) NOT NULL,
+		field_type varchar(50) NOT NULL,
+		label varchar(200) NOT NULL,
+		placeholder varchar(200) DEFAULT NULL,
+		required tinyint(1) NOT NULL DEFAULT 0,
+		options longtext DEFAULT NULL,
+		validation longtext DEFAULT NULL,
+		extras longtext DEFAULT NULL,
+		sort_order int(11) NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_form_id (form_id),
+		KEY idx_row_id (row_id),
+		KEY idx_sort_order (sort_order)
+	) {$charset_collate};";
+
+	// shedform_form_settings
+	$table_settings = $wpdb->prefix . 'shedform_form_settings';
+	$sql_settings = "CREATE TABLE {$table_settings} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		form_id bigint(20) unsigned NOT NULL,
+		setting_key varchar(100) NOT NULL,
+		setting_value longtext DEFAULT NULL,
+		PRIMARY KEY (id),
+		KEY idx_form_id (form_id),
+		UNIQUE KEY idx_form_setting (form_id, setting_key)
+	) {$charset_collate};";
+
+	// shedform_submissions
+	$table_submissions = $wpdb->prefix . 'shedform_submissions';
+	$sql_submissions = "CREATE TABLE {$table_submissions} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		form_id bigint(20) unsigned NOT NULL,
+		serial_number varchar(100) DEFAULT NULL,
+		status tinyint(2) NOT NULL DEFAULT 0,
+		ip_address varchar(45) DEFAULT NULL,
+		user_agent varchar(500) DEFAULT NULL,
+		spam_score tinyint(3) unsigned NOT NULL DEFAULT 0,
+		spam_reasons text DEFAULT NULL,
+		created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (id),
+		KEY idx_form_id (form_id),
+		KEY idx_status (status),
+		KEY idx_created_at (created_at)
+	) {$charset_collate};";
+
+	// shedform_submission_fields
+	$table_sub_fields = $wpdb->prefix . 'shedform_submission_fields';
+	$sql_sub_fields = "CREATE TABLE {$table_sub_fields} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		submission_id bigint(20) unsigned NOT NULL,
+		field_key varchar(100) NOT NULL,
+		field_label varchar(200) NOT NULL,
+		field_value longtext DEFAULT NULL,
+		field_type varchar(50) NOT NULL DEFAULT 'text',
+		PRIMARY KEY (id),
+		KEY idx_submission_id (submission_id)
+	) {$charset_collate};";
+
+	// shedform_submission_memos
+	$table_sub_memos = $wpdb->prefix . 'shedform_submission_memos';
+	$sql_sub_memos = "CREATE TABLE {$table_sub_memos} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		submission_id bigint(20) unsigned NOT NULL,
+		memo text NOT NULL,
+		created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+		created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (id),
+		KEY idx_submission_id (submission_id)
+	) {$charset_collate};";
+
+	// shedform_mail_logs
+	$table_mail_logs = $wpdb->prefix . 'shedform_mail_logs';
+	$sql_mail_logs = "CREATE TABLE {$table_mail_logs} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		submission_id bigint(20) unsigned DEFAULT NULL,
+		mail_type varchar(50) NOT NULL,
+		to_email varchar(200) NOT NULL,
+		cc_email text DEFAULT NULL,
+		bcc_email text DEFAULT NULL,
+		subject varchar(500) NOT NULL,
+		body longtext NOT NULL,
+		status varchar(20) NOT NULL DEFAULT 'sent',
+		error_message text DEFAULT NULL,
+		sent_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (id),
+		KEY idx_submission_id (submission_id),
+		KEY idx_mail_type (mail_type),
+		KEY idx_status (status),
+		KEY idx_sent_at (sent_at)
+	) {$charset_collate};";
+
+	$sql_sub_files = "CREATE TABLE {$wpdb->prefix}shedform_submission_files (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		submission_id bigint(20) unsigned NOT NULL,
+		field_key varchar(100) NOT NULL,
+		original_name varchar(255) NOT NULL,
+		file_path varchar(500) NOT NULL,
+		file_size int(10) unsigned NOT NULL DEFAULT 0,
+		mime_type varchar(100) NOT NULL DEFAULT '',
+		created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (id),
+		KEY idx_submission_id (submission_id)
+	) {$charset_collate};";
+
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	dbDelta( $sql_forms );
+	dbDelta( $sql_rows );
+	dbDelta( $sql_fields );
+	dbDelta( $sql_settings );
+	dbDelta( $sql_submissions );
+	dbDelta( $sql_sub_fields );
+	dbDelta( $sql_sub_memos );
+	dbDelta( $sql_mail_logs );
+	dbDelta( $sql_sub_files );
+}
+
+// マイグレーション処理
+function shedform_run_migrations( string $from ): void {
+	if ( version_compare( $from, '0.2.0', '<' ) ) {
+		global $wpdb;
+
+		// テーブル作成（shedform_form_rows 含む）
+		shedform_create_tables();
+
+		// 既存テーブルに row_id / col_index を追加（ALTER TABLE）
+		$table_fields = $wpdb->prefix . 'shedform_form_fields';
+		$col_exists   = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration probe; INFORMATION_SCHEMA query, no user input
+			$wpdb->prepare(
+				"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'row_id'",
+				DB_NAME,
+				$table_fields
+			)
+		);
+		if ( ! $col_exists ) {
+			$wpdb->query( "ALTER TABLE {$table_fields} ADD COLUMN row_id bigint(20) unsigned DEFAULT NULL AFTER form_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration DDL, no user input
+			$wpdb->query( "ALTER TABLE {$table_fields} ADD COLUMN col_index tinyint(1) NOT NULL DEFAULT 0 AFTER row_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration DDL, no user input
+		}
+	}
+
+	if ( version_compare( $from, '0.3.0', '<' ) ) {
+		global $wpdb;
+
+		// dbDelta でテーブル定義を最新に更新
+		shedform_create_tables();
+
+		// shedform_form_rows に row_label カラムを追加
+		$table_rows   = $wpdb->prefix . 'shedform_form_rows';
+		$label_exists = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration probe; INFORMATION_SCHEMA query, no user input
+			$wpdb->prepare(
+				"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s AND COLUMN_NAME = 'row_label'",
+				DB_NAME,
+				$table_rows
+			)
+		);
+		if ( ! $label_exists ) {
+			$wpdb->query( "ALTER TABLE {$table_rows} ADD COLUMN row_label varchar(200) DEFAULT NULL AFTER form_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration DDL, no user input
+		}
+	}
+
+	if ( version_compare( $from, '0.5.0', '<' ) ) {
+		// 送信履歴テーブル作成
+		shedform_create_tables();
+	}
+
+	if ( version_compare( $from, '0.7.0', '<' ) ) {
+		// メール送信履歴テーブル作成
+		shedform_create_tables();
+	}
+
+	if ( version_compare( $from, '0.8.0', '<' ) ) {
+		// セキュリティ設定のデフォルト値はフォーム作成時に設定されるため、
+		// 既存フォームには影響なし（未設定の場合はコード側でデフォルト値を使用）
+		shedform_create_tables();
+	}
+
+	if ( version_compare( $from, '1.3.6', '<' ) ) {
+		// shedform_submission_files テーブル作成 + shedform-uploads フォルダ作成
+		shedform_create_tables();
+		shedform_create_upload_dir();
+	}
+
+	if ( version_compare( $from, '1.4.8', '<' ) ) {
+		// shedform_submission_files テーブルが未作成の場合に備えて再実行
+		shedform_create_tables();
+		shedform_create_upload_dir();
+	}
+
+	if ( version_compare( $from, '1.6.14', '<' ) ) {
+		// アップロードディレクトリを wp-content/shedform-uploads から wp-content/uploads/shed-form に移行
+		shedform_migrate_upload_dir();
+		shedform_create_upload_dir();
+	}
+
+	if ( version_compare( $from, '1.6.15', '<' ) ) {
+		shedform_migrate_v2_prefix();
+		shedform_create_tables();
+	}
+
+	if ( version_compare( $from, '1.6.21', '<' ) ) {
+		// wpshed_ プレフィックスのフレーズキャッシュオプションを shedform_ に移行
+		$cache = get_option( 'wpshed_default_phrases_cache', false );
+		if ( false !== $cache ) {
+			update_option( 'shedform_default_phrases_cache', $cache );
+			delete_option( 'wpshed_default_phrases_cache' );
+		}
+		$ver = get_option( 'wpshed_phrases_cache_version', false );
+		if ( false !== $ver ) {
+			update_option( 'shedform_phrases_cache_version', $ver );
+			delete_option( 'wpshed_phrases_cache_version' );
+		}
+		$upd = get_option( 'wpshed_phrases_cache_updated', false );
+		if ( false !== $upd ) {
+			update_option( 'shedform_phrases_cache_updated', $upd );
+			delete_option( 'wpshed_phrases_cache_updated' );
+		}
+	}
+}
+
+/**
+ * v1.x → v2.0.0: wsf_* テーブル・オプションを shedform_* に改名する
+ */
+function shedform_migrate_v2_prefix(): void {
+	global $wpdb;
+
+	$tables = array(
+		'wsf_forms'             => 'shedform_forms',
+		'wsf_form_rows'         => 'shedform_form_rows',
+		'wsf_form_fields'       => 'shedform_form_fields',
+		'wsf_form_settings'     => 'shedform_form_settings',
+		'wsf_submissions'       => 'shedform_submissions',
+		'wsf_submission_fields' => 'shedform_submission_fields',
+		'wsf_submission_memos'  => 'shedform_submission_memos',
+		'wsf_submission_files'  => 'shedform_submission_files',
+		'wsf_mail_logs'         => 'shedform_mail_logs',
+	);
+
+	foreach ( $tables as $old => $new ) {
+		$old_table = $wpdb->prefix . $old;
+		$new_table = $wpdb->prefix . $new;
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $old_table ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- migration one-time check
+			$wpdb->query( "RENAME TABLE `{$old_table}` TO `{$new_table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,PluginCheck.Security.DirectDB.UnescapedDBParameter -- migration DDL; $old_table/$new_table built from $wpdb->prefix + hardcoded string map, no user input
+		}
+	}
+
+	$options = array(
+		'wsf_settings'        => 'shedform_settings',
+		'wsf_admin_email'     => 'shedform_admin_email',
+		'wsf_show_credit'     => 'shedform_show_credit',
+	);
+
+	foreach ( $options as $old_key => $new_key ) {
+		$val = get_option( $old_key );
+		if ( false !== $val ) {
+			update_option( $new_key, $val );
+			delete_option( $old_key );
+		}
+	}
+
+	delete_option( 'wsf_version' );
+}
+
+// クラスロード・ショートコード登録
+add_action( 'init', 'shedform_init' );
+function shedform_init(): void {
+	require_once SHEDFORM_DIR . 'includes/class-shedform-session.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-settings.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-row-manager.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-field-manager.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-form-manager.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-validator.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-mailer.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-form.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-template-helpers.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-preview.php';
+
+	add_shortcode( 'shedform_form', [ 'Shedform_Form', 'shortcode' ] );
+
+	add_shortcode( 'shedform_demo_dl', function(): string {
+		shedform_enqueue_assets();
+		ob_start();
+		require SHEDFORM_DIR . 'templates/demo-dl-form.php';
+		return ob_get_clean();
+	} );
+
+	// 管理画面クラスのロード
+	if ( is_admin() ) {
+		require_once SHEDFORM_DIR . 'includes/class-shedform-admin.php';
+		Shedform_Admin::init();
+	}
+}
+
+// フロントエンド CSS/JS登録（読み込みはショートコード実行時）
+add_action( 'wp_enqueue_scripts', 'shedform_register_assets' );
+function shedform_register_assets(): void {
+	if ( is_admin() ) {
+		return;
+	}
+
+	$css_ver = SHEDFORM_VERSION . '.' . filemtime( SHEDFORM_DIR . 'assets/css/shedform-style.css' );
+	$js_ver  = SHEDFORM_VERSION . '.' . filemtime( SHEDFORM_DIR . 'assets/js/shedform-main.js' );
+
+	wp_register_style(
+		'shed-form',
+		SHEDFORM_URL . 'assets/css/shedform-style.css',
+		[],
+		$css_ver
+	);
+
+	wp_register_script(
+		'shed-form',
+		SHEDFORM_URL . 'assets/js/shedform-main.js',
+		[],
+		$js_ver,
+		[ 'in_footer' => true ]
+	);
+
+	wp_localize_script( 'shed-form', 'shedformData', [
+		'ajax_url'          => admin_url( 'admin-ajax.php' ),
+		'nonce'             => wp_create_nonce( 'shedform_ajax' ),
+		'zipcode_not_found' => esc_html__( '住所が見つかりませんでした。', 'shed-form' ),
+	] );
+}
+
+/**
+ * ショートコード実行時にCSS/JSを読み込む
+ */
+function shedform_enqueue_assets(): void {
+	wp_enqueue_style( 'shed-form' );
+	wp_enqueue_script( 'shed-form' );
+}
+
+// 有効化
+register_activation_hook( __FILE__, 'shedform_activate' );
+function shedform_activate(): void {
+	shedform_create_tables();
+	shedform_create_upload_dir();
+	add_option( 'shedform_version', SHEDFORM_VERSION );
+	add_option( 'shedform_admin_email', get_option( 'admin_email' ) );
+	shedform_migrate_license_options();
+
+}
+
+/**
+ * アップロードフォルダを作成する
+ */
+function shedform_create_upload_dir(): void {
+	$base = shedform_get_upload_base_dir();
+
+	if ( ! is_dir( $base ) ) {
+		wp_mkdir_p( $base );
+	}
+
+	global $wp_filesystem;
+	if ( empty( $wp_filesystem ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		WP_Filesystem();
+	}
+
+	$htaccess = $base . '/.htaccess';
+	if ( ! file_exists( $htaccess ) ) {
+		$wp_filesystem->put_contents( $htaccess, "Require all denied\n", FS_CHMOD_FILE );
+	}
+
+	$index = $base . '/index.php';
+	if ( ! file_exists( $index ) ) {
+		$wp_filesystem->put_contents( $index, "<?php // Silence is golden.\n", FS_CHMOD_FILE );
+	}
+}
+
+/**
+ * 旧ライセンスオプション（shedform_license_*）を削除する
+ */
+function shedform_migrate_license_options(): void {
+	delete_option( 'shedform_license_key' );
+	delete_option( 'shedform_license_cache' );
+	delete_transient( 'shedform_license_status' );
+}
+
+/**
+ * クレジット表示HTML（オプトイン方式）
+ *
+ * @return string クレジットHTML
+ */
+function shedform_render_credit(): string {
+	if ( get_option( 'shedform_show_credit', '0' ) !== '1' ) {
+		return '';
+	}
+	return '<p class="shedform-credit"><a href="https://wpshed.jp/" target="_blank" rel="noopener nofollow">'
+		. esc_html__( 'Powered by WP Shed', 'shed-form' )
+		. '</a></p>';
+}
+
+/**
+ * アップロードベースディレクトリを返す（wp_upload_dir() ベース）
+ */
+function shedform_get_upload_base_dir(): string {
+	$upload = wp_upload_dir();
+	return trailingslashit( $upload['basedir'] ) . 'shed-form';
+}
+
+/**
+ * JSON 値を再帰的にサニタイズ（配列は再帰、文字列は sanitize_text_field）
+ *
+ * @param mixed $value
+ * @return mixed
+ */
+function shedform_sanitize_json_value( $value ) {
+	if ( is_array( $value ) ) {
+		return array_map( 'shedform_sanitize_json_value', $value );
+	}
+	if ( is_string( $value ) ) {
+		return sanitize_text_field( $value );
+	}
+	if ( is_int( $value ) || is_float( $value ) || is_bool( $value ) ) {
+		return $value;
+	}
+	return '';
+}
+
+/**
+ * 旧 shedform-uploads ディレクトリを新しい uploads/shed-form に移行する
+ */
+function shedform_migrate_upload_dir(): void {
+	$old_dir = WP_CONTENT_DIR . '/shedform-uploads';
+	$new_dir = shedform_get_upload_base_dir();
+	if ( is_dir( $old_dir ) && ! is_dir( $new_dir ) ) {
+		rename( $old_dir, $new_dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- no WP API for directory rename
+	}
+}
+
+/**
+ * 指定フォームで Turnstile が有効かどうか
+ *
+ * @param int $form_id フォームID
+ * @return bool
+ */
+function shedform_turnstile_enabled( int $form_id ): bool {
+	if ( ! function_exists( 'shedturn_is_configured' ) || ! shedturn_is_configured() ) {
+		return false;
+	}
+	return '1' === Shedform_Settings::get( $form_id, 'turnstile_enabled', '0' );
+}
+
+/**
+ * Turnstile トークンをサーバー側で検証する
+ *
+ * @param string $token Turnstileレスポンストークン
+ * @param string $ip    クライアントIP
+ * @return bool
+ */
+function shedform_verify_turnstile( string $token, string $ip ): bool {
+	if ( ! function_exists( 'shedturn_verify_token' ) ) {
+		return true;
+	}
+	return shedturn_verify_token( $token, $ip );
+}
+
+/**
+ * クライアントIPを取得する
+ *
+ * @return string
+ */
+function shedform_get_client_ip(): string {
+	if ( function_exists( 'shedturn_get_client_ip' ) ) {
+		return shedturn_get_client_ip();
+	}
+	// CDN/リバースプロキシ環境ではwp-config.phpで SHEDFORM_TRUSTED_PROXY_HEADER を定義して切替可能
+	// 例: define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_CF_CONNECTING_IP' ); // Cloudflare
+	// 例: define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_X_FORWARDED_FOR' ); // 一般的なリバースプロキシ
+	$ip = '';
+	if ( defined( 'SHEDFORM_TRUSTED_PROXY_HEADER' ) && ! empty( $_SERVER[ SHEDFORM_TRUSTED_PROXY_HEADER ] ) ) {
+		$raw   = sanitize_text_field( wp_unslash( $_SERVER[ SHEDFORM_TRUSTED_PROXY_HEADER ] ) );
+		$parts = array_map( 'trim', explode( ',', $raw ) );
+		// X-Forwarded-For は "client, proxy1, proxy2" 形式。
+		// 左端はクライアントが偽装可能なため、右端（信頼済みプロキシが付加した値）を使用する。
+		// CF-Connecting-IP 等の単一値ヘッダーも end() で正しく取得できる。
+		$ip = end( $parts );
+	} else {
+		$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+	}
+	return filter_var( trim( $ip ), FILTER_VALIDATE_IP ) ? trim( $ip ) : '';
+}
+
+/**
+ * 送信データをDBに保存する
+ *
+ * @param int    $form_id フォームID
+ * @param array  $fields  フィールド定義配列
+ * @param array  $values  field_key => 値
+ * @param string $serial  シリアル番号
+ * @return int 挿入された submission_id（失敗時は 0）
+ */
+function shedform_save_submission( int $form_id, array $fields, array $values, string $serial = '' ): int {
+	global $wpdb;
+
+	$table_submissions = $wpdb->prefix . 'shedform_submissions';
+	$table_sub_fields  = $wpdb->prefix . 'shedform_submission_fields';
+
+	$user_agent_raw = isset( $_SERVER['HTTP_USER_AGENT'] )
+		? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )
+		: '';
+	// 500文字以内に切り詰め
+	$user_agent = mb_substr( $user_agent_raw, 0, 500 );
+
+	$result = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$table_submissions,
+		array(
+			'form_id'       => $form_id,
+			'serial_number' => $serial !== '' ? $serial : null,
+			'status'        => 0,
+			'ip_address'    => shedform_get_client_ip(),
+			'user_agent'    => $user_agent,
+			'spam_score'    => 0,
+			'spam_reasons'  => null,
+			'created_at'    => current_time( 'mysql' ),
+		),
+		array( '%d', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
+	);
+
+	if ( false === $result ) {
+		return 0;
+	}
+
+	$submission_id = (int) $wpdb->insert_id;
+
+	// 各フィールドの値を保存
+	foreach ( $fields as $field ) {
+		$key   = $field['field_key'] ?? '';
+		$type  = $field['field_type'] ?? 'text';
+		$label = $field['label'] ?? $key;
+
+		if ( '' === $key ) {
+			continue;
+		}
+
+		$value = $values[ $key ] ?? '';
+
+		// select / radio / checkbox はラベルに変換して保存
+		$display = Shedform_Form::get_display_value( $field, $value );
+
+		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$table_sub_fields,
+			array(
+				'submission_id' => $submission_id,
+				'field_key'     => $key,
+				'field_label'   => $label,
+				'field_value'   => $display,
+				'field_type'    => $type,
+			),
+			array( '%d', '%s', '%s', '%s', '%s' )
+		);
+	}
+
+	return $submission_id;
+}
+
+/**
+ * メールヘッダーから指定名のヘッダー値を抽出する
+ *
+ * @param array  $headers ヘッダー配列
+ * @param string $name    ヘッダー名（Cc, Bcc等）
+ * @return array
+ */
+function shedform_extract_header( array $headers, string $name ): array {
+	$values = array();
+	foreach ( $headers as $h ) {
+		if ( stripos( $h, $name . ':' ) === 0 ) {
+			$values[] = trim( substr( $h, strlen( $name ) + 1 ) );
+		}
+	}
+	return $values;
+}
+
+/**
+ * メール送信ログをDBに記録する
+ *
+ * @param array $args ログデータ
+ * @return int|false 挿入されたログID、失敗時はfalse
+ */
+function shedform_log_mail( array $args ) {
+	global $wpdb;
+
+	$table = $wpdb->prefix . 'shedform_mail_logs';
+
+	$result = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$table,
+		array(
+			'submission_id' => $args['submission_id'] ?? null,
+			'mail_type'     => $args['mail_type'] ?? '',
+			'to_email'      => $args['to_email'] ?? '',
+			'cc_email'      => ! empty( $args['cc_email'] ) ? wp_json_encode( $args['cc_email'] ) : null,
+			'bcc_email'     => ! empty( $args['bcc_email'] ) ? wp_json_encode( $args['bcc_email'] ) : null,
+			'subject'       => $args['subject'] ?? '',
+			'body'          => $args['body'] ?? '',
+			'status'        => $args['status'] ?? 'sent',
+			'error_message' => $args['error_message'] ?? null,
+			'sent_at'       => wp_date( 'Y-m-d H:i:s' ),
+		),
+		array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+	);
+
+	return $result ? $wpdb->insert_id : false;
+}
+
+/**
+ * レート制限チェック
+ *
+ * @param int $form_id フォームID
+ * @return bool true=制限超過（ブロック）
+ */
+function shedform_check_rate_limit( int $form_id ): bool {
+	return shedform_is_rate_limited( $form_id );
+}
+
+/**
+ * レート制限に達しているか判定（カウント増加なし）
+ */
+function shedform_is_rate_limited( int $form_id ): bool {
+	$enabled = Shedform_Settings::get( $form_id, 'rate_limit_enabled', '0' );
+	if ( '1' !== $enabled ) {
+		return false;
+	}
+
+	$max_count = (int) Shedform_Settings::get( $form_id, 'rate_limit_count', '5' );
+	$ip        = shedform_get_client_ip();
+
+	if ( empty( $ip ) ) {
+		return false;
+	}
+
+	$transient_key = 'shedform_rate_' . $form_id . '_' . md5( $ip );
+	$count         = (int) get_transient( $transient_key );
+
+	return $count >= $max_count;
+}
+
+/**
+ * レート制限カウントを1増加（送信完了時に呼ぶ）
+ */
+function shedform_increment_rate_count( int $form_id ): void {
+	$enabled = Shedform_Settings::get( $form_id, 'rate_limit_enabled', '0' );
+	if ( '1' !== $enabled ) {
+		return;
+	}
+
+	$window = (int) Shedform_Settings::get( $form_id, 'rate_limit_window', '3600' );
+	$ip     = shedform_get_client_ip();
+
+	if ( empty( $ip ) ) {
+		return;
+	}
+
+	$transient_key = 'shedform_rate_' . $form_id . '_' . md5( $ip );
+	$count         = (int) get_transient( $transient_key );
+
+	set_transient( $transient_key, $count + 1, $window );
+}
+
+/**
+ * IPブロックリストチェック
+ *
+ * @param int $form_id フォームID
+ * @return bool true=ブロック対象
+ */
+function shedform_is_blocked_ip( int $form_id ): bool {
+	$blocked_ips = Shedform_Settings::get( $form_id, 'blocked_ips', '' );
+	if ( empty( $blocked_ips ) ) {
+		return false;
+	}
+
+	$ip = shedform_get_client_ip();
+	if ( empty( $ip ) ) {
+		return false;
+	}
+
+	$list = array_map( 'trim', explode( ',', $blocked_ips ) );
+	$list = array_filter( $list );
+
+	return in_array( $ip, $list, true );
+}
+
+/**
+ * 日本語を含まないかチェック
+ *
+ * @param string $text テキスト
+ * @return bool true=日本語なし
+ */
+function shedform_has_no_japanese( string $text ): bool {
+	if ( empty( $text ) ) {
+		return false;
+	}
+	return ! preg_match( '/[\x{3040}-\x{309F}\x{30A0}-\x{30FF}\x{4E00}-\x{9FFF}]/u', $text );
+}
+
+/**
+ * ブロックフレーズチェック
+ *
+ * @param int    $form_id フォームID
+ * @param string $text    テキスト
+ * @return array マッチしたフレーズの配列
+ */
+function shedform_check_blocked_phrases( int $form_id, string $text ): array {
+	// 極端に長いテキストによるスパムスコアリング DoS を防止
+	if ( mb_strlen( $text ) > 20000 ) {
+		$text = mb_substr( $text, 0, 20000 );
+	}
+
+	$phrases_json = Shedform_Settings::get( $form_id, 'blocked_phrases', '' );
+	if ( empty( $phrases_json ) ) {
+		return array();
+	}
+
+	$phrases = json_decode( $phrases_json, true );
+	if ( ! is_array( $phrases ) ) {
+		return array();
+	}
+
+	// 旧形式マイグレーション（type/section 未設定を補完）
+	$phrases = shedform_migrate_blocked_phrases( $phrases );
+
+	$hits     = array();
+	$sections = array();
+
+	foreach ( $phrases as $item ) {
+		if ( ! is_array( $item ) || empty( $item['phrase'] ) ) {
+			continue;
+		}
+		if ( empty( $item['enabled'] ) ) {
+			continue;
+		}
+
+		$type    = $item['type']    ?? 'exact';
+		$phrase  = $item['phrase'];
+		$score   = (int) ( $item['score'] ?? 60 );
+		$section = $item['section'] ?? 'any';
+		$matched = false;
+
+		if ( 'regex' === $type ) {
+			// 正規表現マッチ（バックトラック・再帰制限で ReDoS を抑止）
+			$prev_bt   = ini_get( 'pcre.backtrack_limit' );
+			$prev_rec  = ini_get( 'pcre.recursion_limit' );
+			ini_set( 'pcre.backtrack_limit', 5000 ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- temporarily reduced for ReDoS protection, restored in finally block
+			ini_set( 'pcre.recursion_limit', 500 );  // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- temporarily reduced for ReDoS protection, restored in finally block
+			set_error_handler( static function() {}, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- temporary PCRE warning suppression, restored in finally block
+			$result = false;
+			try {
+				$result = preg_match( '#' . str_replace( '#', '\\#', $phrase ) . '#u', $text );
+			} finally {
+				restore_error_handler();
+				ini_set( 'pcre.backtrack_limit', $prev_bt ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value
+				ini_set( 'pcre.recursion_limit', $prev_rec ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value
+			}
+			if ( false === $result || PREG_BACKTRACK_LIMIT_ERROR === preg_last_error() ) {
+				error_log( '[Shed Form] Skipped regex (invalid or backtrack limit exceeded): ' . $phrase ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				continue;
+			}
+			$matched = (bool) $result;
+		} else {
+			// 文字列一致（全角・半角を統一して比較）
+			$normalized_text   = mb_convert_kana( $text,    'as', 'UTF-8' );
+			$normalized_phrase = mb_convert_kana( $phrase, 'as', 'UTF-8' );
+			$matched = mb_strpos(
+				mb_strtolower( $normalized_text, 'UTF-8' ),
+				mb_strtolower( $normalized_phrase, 'UTF-8' )
+			) !== false;
+		}
+
+		if ( $matched ) {
+			$hits[] = array(
+				'phrase'  => $phrase,
+				'type'    => $type,
+				'score'   => $score,
+				'section' => $section,
+			);
+			$sections[ $section ] = true;
+		}
+	}
+
+	// セクションボーナス加算
+	$section_count = count( array_filter(
+		array_keys( $sections ),
+		fn( $s ) => in_array( $s, array( 'greeting', 'body', 'closing' ), true )
+	) );
+
+	$bonus = match ( $section_count ) {
+		3       => 40,
+		2       => 20,
+		default => 0,
+	};
+
+	if ( $bonus > 0 ) {
+		$hits[] = array(
+			'phrase'  => '複数セクションボーナス',
+			'type'    => 'bonus',
+			'score'   => $bonus,
+			'section' => 'bonus',
+		);
+	}
+
+	return $hits;
+}
+
+/**
+ * 旧形式のNGフレーズ設定を新形式に変換する
+ */
+function shedform_migrate_blocked_phrases( array $phrases ): array {
+	return array_map( function ( $item ) {
+		if ( is_string( $item ) ) {
+			return array(
+				'phrase'  => $item,
+				'type'    => 'exact',
+				'score'   => 60,
+				'section' => 'any',
+				'enabled' => true,
+			);
+		}
+		if ( is_array( $item ) ) {
+			if ( ! isset( $item['type'] ) ) {
+				$item['type'] = 'exact';
+			}
+			if ( ! isset( $item['section'] ) ) {
+				$item['section'] = 'any';
+			}
+		}
+		return $item;
+	}, $phrases );
+}
+
+/**
+ * 正規表現パターンが有効か検証する（ReDoS 対策付き）
+ */
+function shedform_validate_regex_phrase( string $pattern ): bool {
+	if ( strlen( $pattern ) > 500 ) {
+		return false;
+	}
+	// PCRE 制御動詞（(*LIMIT_BACKTRACK=N) など）は ini_set 制限を内部から上書きできるため拒否
+	if ( preg_match( '/\(\*[A-Z_]+/', $pattern ) ) {
+		return false;
+	}
+	$escaped   = str_replace( '#', '\\#', $pattern );
+	$prev_bt   = ini_get( 'pcre.backtrack_limit' );
+	$prev_rec  = ini_get( 'pcre.recursion_limit' );
+	ini_set( 'pcre.backtrack_limit', 1000 ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- temporarily reduced for ReDoS probe, restored in finally block
+	ini_set( 'pcre.recursion_limit', 100 );  // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- temporarily reduced for ReDoS probe, restored in finally block
+	set_error_handler( static function() {}, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- temporary PCRE warning suppression, restored in finally block
+	// 均一文字列・ニアミス文字列・混合文字列の3種で典型的な ReDoS パターンを検出
+	$probes = array(
+		str_repeat( 'a', 100 ),
+		str_repeat( 'a', 50 ) . '!',
+		str_repeat( 'aA1', 30 ),
+	);
+	$safe = true;
+	try {
+		foreach ( $probes as $test ) {
+			$result = preg_match( '#' . $escaped . '#u', $test );
+			if ( false === $result || PREG_BACKTRACK_LIMIT_ERROR === preg_last_error() ) {
+				$safe = false;
+				break;
+			}
+		}
+	} finally {
+		restore_error_handler();
+		ini_set( 'pcre.backtrack_limit', $prev_bt ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value
+		ini_set( 'pcre.recursion_limit', $prev_rec ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value
+	}
+	return $safe;
+}
+
+/**
+ * デフォルトNGフレーズ完全版を返す（約60件）
+ */
+function shedform_get_default_blocked_phrases(): array {
+	$cached = get_option( 'shedform_default_phrases_cache', [] );
+	if ( ! empty( $cached ) ) {
+		return $cached;
+	}
+	return shedform_get_builtin_blocked_phrases();
+}
+
+function shedform_get_builtin_blocked_phrases(): array {
+	return array(
+		// ===== ① 挨拶文セクション =====
+		array( 'phrase' => '突然のご連絡失礼いたします',         'type' => 'exact', 'score' => 60, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '突然のご連絡を失礼いたします',        'type' => 'exact', 'score' => 60, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '突然のメッセージ失礼いたします',       'type' => 'exact', 'score' => 60, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '突然のご連絡をお許しください',         'type' => 'exact', 'score' => 60, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '貴社のホームページを拝見し',           'type' => 'exact', 'score' => 40, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '貴社ホームページを拝見し',             'type' => 'exact', 'score' => 40, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '貴社の事業内容を拝見し',               'type' => 'exact', 'score' => 40, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '貴社のサービスを拝見し',               'type' => 'exact', 'score' => 40, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '貴社に求人を掲載されているのを拝見し', 'type' => 'exact', 'score' => 40, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '初めてご連絡いたします',               'type' => 'exact', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '弊社サービスのご案内',                 'type' => 'exact', 'score' => 60, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '弊社は.*でございます',                 'type' => 'regex', 'score' => 20, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '弊社は.*事業を展開しております',       'type' => 'regex', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+		// 経営者・担当者への呼びかけ
+		array( 'phrase' => '経営者様',                             'type' => 'exact', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => 'ご担当者様',                           'type' => 'exact', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => '社長様',                               'type' => 'exact', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+		array( 'phrase' => 'オーナー様',                           'type' => 'exact', 'score' => 30, 'section' => 'greeting', 'enabled' => true ),
+
+		// ===== ② 本文セクション =====
+		array( 'phrase' => 'お役に立てるのではないかと思い',       'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '弊社サービスがお役に立てる',           'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '一度ご紹介できればと思い',             'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ぜひ一度、弊社',                       'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '直接ご説明させていただきたい',         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ご紹介のお時間をいただけますでしょうか', 'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'オンラインで.*お時間をいただく',       'type' => 'regex', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+分.*お時間をいただ',               'type' => 'regex', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+分ほど',                           'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '訪問可能な候補日程',                   'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '下記日程でご都合はいかがでしょうか',   'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '以下日程でいかがでしょうか',           'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '[・•]\\d+月\\d+日',                    'type' => 'regex', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+月\\d+日.*\\d+:\\d+',              'type' => 'regex', 'score' => 50, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+社.*導入',                         'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+社.*実績',                         'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '[0-9,，]+媒体',                        'type' => 'regex', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+倍.*増加',                         'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+件以上',                           'type' => 'regex', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+[%％].*削減',                      'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+[%％].*向上',                      'type' => 'regex', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '無料.*\\d+日',                         'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '無料トライアル',                       'type' => 'exact', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '採用コストの削減',                     'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '広報支援',                             'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'テレビ・新聞・WEB・雑誌',             'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '報道メディアに取り上げられる',         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '報道関係者',                           'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'SEO対策のご提案',                     'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '集客のご提案',                         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'リスティング広告',                     'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '採用支援サービス',                     'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ホームページ制作会社',                 'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'システム開発会社でございます',         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '協業のご提案',                         'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'マーケティング支援',                   'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'コスト削減',                           'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '業務効率化',                           'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '初期費用無料',                         'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '無料でご提供',                         'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '添付資料に.*詳細',                     'type' => 'regex', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ぜひご一読くださいますよう',           'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		// セミナー・ウェビナー誘導
+		array( 'phrase' => '視聴のご予約',                         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ZOOM開催',                             'type' => 'exact', 'score' => 50, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'Zoom開催',                             'type' => 'exact', 'score' => 50, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'オンラインでお伝えします',             'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '費用は不要',                           'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '参加費無料',                           'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		// ビジネス・FC勧誘
+		array( 'phrase' => 'ビジネスチャンス',                     'type' => 'exact', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '新規事業',                             'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'フランチャイズ',                       'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'FC加盟',                               'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '運営実績',                             'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => 'ホワイトスペース',                     'type' => 'exact', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		// 正規表現パターン
+		array( 'phrase' => '▼.*はこちら',                         'type' => 'regex', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+校舎',                             'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '\\d+店舗.*実績',                       'type' => 'regex', 'score' => 30, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '市場.*成長',                           'type' => 'regex', 'score' => 20, 'section' => 'body', 'enabled' => true ),
+
+		// ===== ③ 締めの言葉セクション =====
+		array( 'phrase' => 'ご返信を心よりお待ち申し上げます',     'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご返信お待ちしております',             'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご返信いただけますと幸いです',         'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご都合のよい日時を.*候補',             'type' => 'regex', 'score' => 50, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご希望の日時をお知らせください',       'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => '.*までにご返信いただけると幸いです',   'type' => 'regex', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => '誠に勝手ではございますが',             'type' => 'exact', 'score' => 30, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => '何卒よろしくお願い申し上げます',       'type' => 'exact', 'score' => 20, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'もしよろしければ',                     'type' => 'exact', 'score' => 20, 'section' => 'closing', 'enabled' => true ),
+		// セミナー・視聴促進
+		array( 'phrase' => 'ぜひご視聴ください',                   'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご視聴お待ちしております',             'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ご参加お待ちしております',             'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ぜひご参加ください',                   'type' => 'exact', 'score' => 40, 'section' => 'closing', 'enabled' => true ),
+		array( 'phrase' => 'ぜひご確認ください',                   'type' => 'exact', 'score' => 30, 'section' => 'closing', 'enabled' => true ),
+	);
+}
+
+/**
+ * クラウドからNGフレーズを取得してキャッシュに保存する
+ */
+function shedform_fetch_cloud_phrases(): array|false {
+	$response = wp_remote_get(
+		'https://wpshed.jp/wp-json/wpshed/v1/phrases',
+		array( 'timeout' => 10 )
+	);
+
+	if ( is_wp_error( $response ) ) {
+		return false;
+	}
+	if ( wp_remote_retrieve_response_code( $response ) !== 200 ) {
+		return false;
+	}
+
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( empty( $body['phrases'] ) ) {
+		return false;
+	}
+
+	update_option( 'shedform_default_phrases_cache', $body['phrases'] );
+	update_option( 'shedform_phrases_cache_version', $body['version'] );
+	update_option( 'shedform_phrases_cache_updated', current_time( 'mysql' ) );
+
+	return $body['phrases'];
+}
+
+/**
+ * スパムスコアを計算する
+ *
+ * @param int   $form_id フォームID
+ * @param array $values  field_key => 値
+ * @return array ['score' => int, 'reasons' => array]
+ */
+function shedform_calculate_spam_score( int $form_id, array $values ): array {
+	$score   = 0;
+	$reasons = array();
+
+	$all_text = '';
+	foreach ( $values as $val ) {
+		if ( is_array( $val ) ) {
+			$all_text .= implode( ' ', $val ) . ' ';
+		} else {
+			$all_text .= $val . ' ';
+		}
+	}
+	$all_text = trim( $all_text );
+
+	$score_no_jp = (int) Shedform_Settings::get( $form_id, 'score_no_japanese', '40' );
+	if ( $score_no_jp > 0 && shedform_has_no_japanese( $all_text ) ) {
+		$score    += $score_no_jp;
+		$reasons[] = __( '日本語が含まれていません', 'shed-form' );
+	}
+
+	$hits = shedform_check_blocked_phrases( $form_id, $all_text );
+
+	// フィールド単位でもチェック（全フィールドのスペース結合でフレーズが分断されるバイパスを補完）
+	$found_phrases = array_column( $hits, 'phrase' );
+	foreach ( $values as $val ) {
+		$field_text = is_array( $val ) ? implode( ' ', $val ) : (string) $val;
+		if ( '' === trim( $field_text ) ) {
+			continue;
+		}
+		foreach ( shedform_check_blocked_phrases( $form_id, $field_text ) as $fh ) {
+			if ( ! in_array( $fh['phrase'], $found_phrases, true ) ) {
+				$hits[]          = $fh;
+				$found_phrases[] = $fh['phrase'];
+			}
+		}
+	}
+
+	if ( ! empty( $hits ) ) {
+		$phrase_names = array();
+		foreach ( $hits as $h ) {
+			$score        += $h['score'];
+			$phrase_names[] = $h['phrase'];
+		}
+		/* translators: %s: list of detected blocked phrases */
+		$reasons[] = sprintf( __( 'ブロックフレーズ検出: %s', 'shed-form' ), implode( ', ', $phrase_names ) );
+	}
+
+	$score_urls = (int) Shedform_Settings::get( $form_id, 'score_many_urls', '30' );
+	if ( $score_urls > 0 ) {
+		$url_count = preg_match_all( '/https?:\/\/[^\s]+/i', $all_text );
+		if ( $url_count >= 3 ) {
+			$score    += $score_urls;
+			/* translators: %d: number of URLs detected */
+			$reasons[] = sprintf( __( 'URLが%d個含まれています', 'shed-form' ), $url_count );
+		}
+	}
+
+	$score_repeat = (int) Shedform_Settings::get( $form_id, 'score_repeat_ip', '50' );
+	if ( $score_repeat > 0 ) {
+		$ip = shedform_get_client_ip();
+		if ( ! empty( $ip ) ) {
+			global $wpdb;
+			$table        = $wpdb->prefix . 'shedform_submissions';
+			$recent_count = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE form_id = %d AND ip_address = %s AND created_at > %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
+					$form_id,
+					$ip,
+					wp_date( 'Y-m-d H:i:s', time() - 3600 )
+				)
+			);
+			if ( $recent_count >= 5 ) {
+				$score    += $score_repeat;
+				/* translators: %d: number of recent submissions from the same IP */
+				$reasons[] = sprintf( __( '同一IPから1時間以内に%d件の送信があります', 'shed-form' ), $recent_count );
+			}
+		}
+	}
+
+	return array(
+		'score'   => $score,
+		'reasons' => $reasons,
+	);
+}
+
+/**
+ * スパムスコアに基づくアクションを決定する
+ *
+ * @param int $form_id フォームID
+ * @param int $score   スパムスコア
+ * @return string 'allow' / 'hold' / 'block'
+ */
+function shedform_get_spam_action( int $form_id, int $score ): string {
+	$block_threshold = (int) Shedform_Settings::get( $form_id, 'spam_threshold_block', '60' );
+	$hold_threshold  = (int) Shedform_Settings::get( $form_id, 'spam_threshold_hold', '30' );
+
+	if ( $score >= $block_threshold ) {
+		return 'block';
+	}
+	if ( $score >= $hold_threshold ) {
+		return 'hold';
+	}
+	return 'allow';
+}
+
+/**
+ * フォームタイトルを取得する
+ *
+ * @param int $form_id フォームID
+ * @return string フォームタイトル
+ */
+function shedform_get_form_title( int $form_id ): string {
+	global $wpdb;
+	$table = $wpdb->prefix . 'shedform_forms';
+	$title = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$wpdb->prepare( "SELECT title FROM {$table} WHERE id = %d", $form_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
+	);
+	return $title ? $title : __( '(不明)', 'shed-form' );
+}
+
+/**
+ * スパム保留時に管理者へ通知メールを送る
+ *
+ * @param int   $form_id       フォームID
+ * @param int   $submission_id 送信ID
+ * @param array $spam          ['score' => int, 'reasons' => array]
+ */
+function shedform_send_hold_notification( int $form_id, int $submission_id, array $spam ): void {
+	$admin_email = get_option( 'admin_email' );
+	$form_title  = shedform_get_form_title( $form_id );
+
+	$reasons = is_array( $spam['reasons'] ) ? $spam['reasons'] : array();
+
+	wp_mail(
+		$admin_email,
+		/* translators: %s: form title */
+		sprintf( __( '[Shed Form] スパム疑いの送信があります（%s）', 'shed-form' ), $form_title ),
+		sprintf(
+			/* translators: 1: form title, 2: spam score, 3: list of reasons, 4: admin URL */
+			__( "フォーム: %1\$s\nスパムスコア: %2\$d\n判定理由: %3\$s\n\n管理画面で確認してください。\n%4\$s", 'shed-form' ),
+			$form_title,
+			$spam['score'],
+			implode( "\n", $reasons ),
+			admin_url( 'admin.php?page=shedform-submissions&status=9' )
+		)
+	);
+}
+
+/**
+ * ファイルアップロードを処理する
+ *
+ * @param array $fields フィールド定義配列
+ * @return array アップロード結果（field_key => ファイル情報配列）
+ */
+/**
+ * セキュアなアップロードディレクトリを取得・作成する
+ */
+function shedform_get_secure_upload_dir(): string {
+	$dir = trailingslashit( shedform_get_upload_base_dir() );
+	if ( ! is_dir( $dir ) ) {
+		wp_mkdir_p( $dir );
+		global $wp_filesystem;
+		if ( empty( $wp_filesystem ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			WP_Filesystem();
+		}
+		$wp_filesystem->put_contents( $dir . '.htaccess', "Require all denied\n", FS_CHMOD_FILE );
+		$wp_filesystem->put_contents( $dir . 'index.php', "<?php\n// Silence is golden.\n", FS_CHMOD_FILE );
+	}
+	return $dir;
+}
+
+/**
+ * ディレクトリに .htaccess と index.php を設置してダイレクトアクセスを防ぐ
+ */
+function shedform_protect_dir( string $dir ): void {
+	if ( ! is_dir( $dir ) ) {
+		return;
+	}
+	global $wp_filesystem;
+	if ( empty( $wp_filesystem ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		WP_Filesystem();
+	}
+	if ( ! file_exists( $dir . '/.htaccess' ) ) {
+		$wp_filesystem->put_contents( $dir . '/.htaccess', "Require all denied\n", FS_CHMOD_FILE );
+	}
+	if ( ! file_exists( $dir . '/index.php' ) ) {
+		$wp_filesystem->put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n", FS_CHMOD_FILE );
+	}
+}
+
+function shedform_handle_file_uploads( array $fields ): array {
+	$uploaded = array();
+	foreach ( $fields as $field ) {
+		if ( 'file' !== $field['field_type'] ) {
+			continue;
+		}
+		$key    = $field['field_key'];
+		$extras = json_decode( $field['extras'] ?? '{}', true );
+		if ( ! is_array( $extras ) ) {
+			$extras = array();
+		}
+		$allowed   = array_map( 'trim', explode( ',', $extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip' ) );
+		$max_mb    = (int) ( $extras['max_file_size'] ?? 5 );
+		$max_files = (int) ( $extras['max_files'] ?? 3 );
+		$files     = $_FILES[ $key ] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified upstream; filename sanitized via sanitize_file_name() below
+
+		if ( empty( $files['name'][0] ) ) {
+			continue;
+		}
+
+		$secure_dir = shedform_get_secure_upload_dir();
+		$count = 0;
+		foreach ( $files['name'] as $i => $name ) {
+			if ( empty( $name ) ) {
+				continue;
+			}
+			if ( $count >= $max_files ) {
+				break;
+			}
+
+			// PHPアップロードエラーチェック
+			if ( ! empty( $files['error'][ $i ] ) && $files['error'][ $i ] !== UPLOAD_ERR_OK ) {
+				continue;
+			}
+
+			$safe_name = sanitize_file_name( $name );
+			$ext = strtolower( pathinfo( $safe_name, PATHINFO_EXTENSION ) );
+			if ( ! in_array( $ext, $allowed, true ) ) {
+				continue;
+			}
+
+			// 二重拡張子でスクリプトが隠蔽されていないか確認（例: shell.php.jpg）
+			if ( preg_match( '/\.(php\d?|phtml|phar|shtml|cgi|pl|py|rb|exe|sh)\b/i', $safe_name ) ) {
+				continue;
+			}
+
+			// (M2) サーバー側でファイルサイズを再計測（クライアント送信値は信頼しない）
+			$tmp_path  = $files['tmp_name'][ $i ];
+			$real_size = filesize( $tmp_path );
+			if ( false === $real_size || $real_size > $max_mb * 1024 * 1024 ) {
+				continue;
+			}
+
+			// 拡張子ベースのMIME型チェック
+			$filetype = wp_check_filetype( $safe_name );
+			if ( empty( $filetype['type'] ) ) {
+				continue;
+			}
+
+			// ファイル実体のMIME検証（拡張子偽装対策）（H1: finfo_file非搭載環境は拒否）
+			if ( ! function_exists( 'finfo_file' ) ) {
+				continue;
+			}
+			$finfo     = finfo_open( FILEINFO_MIME_TYPE );
+			$real_mime = finfo_file( $finfo, $tmp_path );
+			finfo_close( $finfo );
+
+			// 実体MIMEが許可された拡張子のMIMEと一致するか検証
+			$allowed_mimes = array();
+			foreach ( $allowed as $a_ext ) {
+				$a_type = wp_check_filetype( 'dummy.' . $a_ext );
+				if ( ! empty( $a_type['type'] ) ) {
+					$allowed_mimes[] = $a_type['type'];
+				}
+			}
+			if ( ! in_array( $real_mime, $allowed_mimes, true ) ) {
+				continue;
+			}
+
+			if ( ! function_exists( 'wp_handle_upload' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+			}
+
+			// upload_dir を一時的に shedform-uploads/ に向ける
+			$upload_dir_override = static function( array $dirs ) use ( $secure_dir ): array {
+				$dirs['path']   = rtrim( $secure_dir, '/' );
+				$dirs['url']    = '';
+				$dirs['subdir'] = '';
+				return $dirs;
+			};
+			add_filter( 'upload_dir', $upload_dir_override );
+
+			$file_array = array(
+				'name'     => $safe_name,
+				'type'     => $real_mime,
+				'tmp_name' => $tmp_path,
+				'error'    => 0,
+				'size'     => $real_size,
+			);
+			$result = wp_handle_upload( $file_array, array( 'test_form' => false ) );
+
+			remove_filter( 'upload_dir', $upload_dir_override );
+
+			if ( ! isset( $result['error'] ) && ! empty( $result['file'] ) ) {
+				$uploaded[ $key ][] = array(
+					'file' => $result['file'],
+					'name' => $safe_name,
+				);
+				$count++;
+			}
+		}
+	}
+	return $uploaded;
+}
+
+/**
+ * アップロードファイルをshedform-uploadsに永続保存し、DBに記録する
+ */
+function shedform_save_files_to_server( int $form_id, int $submission_id, array $values, array $fields ): void {
+	global $wpdb;
+
+	$year     = wp_date( 'Y' );
+	$month    = wp_date( 'm' );
+	$dir_form = shedform_get_upload_base_dir() . "/{$form_id}";
+	$dir_year = $dir_form . "/{$year}";
+	$dir      = $dir_year . "/{$month}";
+	wp_mkdir_p( $dir );
+	shedform_protect_dir( $dir_form );
+	shedform_protect_dir( $dir_year );
+	shedform_protect_dir( $dir );
+
+	$table = $wpdb->prefix . 'shedform_submission_files';
+
+	foreach ( $fields as $field ) {
+		if ( 'file' !== $field['field_type'] ) {
+			continue;
+		}
+		$key = $field['field_key'];
+		if ( ! isset( $values[ $key ] ) || ! is_array( $values[ $key ] ) ) {
+			continue;
+		}
+		foreach ( $values[ $key ] as $fi ) {
+			if ( ! is_array( $fi ) || empty( $fi['file'] ) || ! file_exists( $fi['file'] ) ) {
+				continue;
+			}
+
+			$random    = substr( bin2hex( random_bytes( 2 ) ), 0, 4 );
+			$safe_name = sanitize_file_name( $fi['name'] ?? basename( $fi['file'] ) );
+			$filename  = "{$submission_id}_" . time() . "_{$random}_{$safe_name}";
+			$dest      = $dir . '/' . $filename;
+
+			if ( copy( $fi['file'], $dest ) ) {
+				$result = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+					$table,
+					array(
+						'submission_id' => $submission_id,
+						'field_key'     => $key,
+						'original_name' => $fi['name'] ?? $safe_name,
+						'file_path'     => $dest,
+						'file_size'     => filesize( $dest ),
+						'mime_type'     => wp_check_filetype( $safe_name )['type'] ?? '',
+					),
+					array( '%d', '%s', '%s', '%s', '%d', '%s' )
+				);
+				if ( false === $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+					error_log( '[Shed Form] shedform_submission_files insert failed: ' . $wpdb->last_error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				}
+			}
+		}
+	}
+}
+
+/**
+ * アップロード済みファイルを削除する
+ */
+function shedform_cleanup_uploaded_files( array $values, array $fields ): void {
+	foreach ( $fields as $field ) {
+		if ( 'file' !== $field['field_type'] ) {
+			continue;
+		}
+		$key = $field['field_key'];
+		if ( ! isset( $values[ $key ] ) || ! is_array( $values[ $key ] ) ) {
+			continue;
+		}
+		foreach ( $values[ $key ] as $fi ) {
+			if ( is_array( $fi ) && ! empty( $fi['file'] ) && file_exists( $fi['file'] ) ) {
+				wp_delete_file( $fi['file'] );
+			}
+		}
+	}
+}
+
+// 無効化
+register_deactivation_hook( __FILE__, 'shedform_deactivate' );
+function shedform_deactivate(): void {
+	delete_transient( 'shedform_turnstile_cache' );
+	wp_clear_scheduled_hook( 'shedform_cleanup_orphaned_files' );
+	wp_clear_scheduled_hook( 'shedform_fetch_phrases_cron' );
+}
+
+// 孤立ファイルの定期クリーンアップ（24時間以上経過したファイルを削除）
+register_activation_hook( __FILE__, function(): void {
+	if ( ! wp_next_scheduled( 'shedform_cleanup_orphaned_files' ) ) {
+		wp_schedule_event( time(), 'daily', 'shedform_cleanup_orphaned_files' );
+	}
+} );
+
+add_action( 'shedform_cleanup_orphaned_files', 'shedform_cron_cleanup_files' );
+
+function shedform_cron_cleanup_files(): void {
+	$dir = trailingslashit( shedform_get_upload_base_dir() );
+	if ( ! is_dir( $dir ) ) {
+		return;
+	}
+	$files = glob( $dir . '*' );
+	if ( ! is_array( $files ) ) {
+		return;
+	}
+	$threshold = time() - DAY_IN_SECONDS;
+	foreach ( $files as $f ) {
+		$basename = basename( $f );
+		if ( $basename === '.htaccess' || $basename === 'index.php' ) {
+			continue;
+		}
+		if ( is_file( $f ) && filemtime( $f ) < $threshold ) {
+			wp_delete_file( $f );
+		}
+	}
+}
+
+// プライバシーポリシー向け情報提供
+add_action( 'admin_init', function(): void {
+	$content = '<p>' . esc_html__( 'Shed Form はフォーム送信時に以下のデータを収集し、WordPress データベースに保存します。', 'shed-form' ) . '</p>'
+		. '<ul>'
+		. '<li>' . esc_html__( '送信者の入力データ（名前・メールアドレス・その他フォームフィールドの値）', 'shed-form' ) . '</li>'
+		. '<li>' . esc_html__( '送信日時', 'shed-form' ) . '</li>'
+		. '<li>' . esc_html__( 'IPアドレス（スパム判定・レート制限に使用）', 'shed-form' ) . '</li>'
+		. '</ul>'
+		. '<p>' . esc_html__( 'プラグインをアンインストールするとすべての送信データが削除されます。', 'shed-form' ) . '</p>';
+
+	wp_add_privacy_policy_content( 'Shed Form', wp_kses_post( $content ) );
+} );
+
+// フォームプレビュー（別タブ表示）
+add_action( 'template_redirect', 'shedform_handle_preview_request' );
+function shedform_handle_preview_request(): void {
+	if ( empty( $_GET['shedform_preview'] ) ) {
+		return;
+	}
+
+	$form_id = absint( $_GET['form_id'] ?? 0 );
+
+	if ( ! isset( $_GET['nonce'] )
+		|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), 'shedform_preview_' . $form_id )
+	) {
+		wp_die( esc_html__( '不正なリクエストです。', 'shed-form' ) );
+	}
+
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( '権限がありません。', 'shed-form' ) );
+	}
+
+	$form_html = shedform_render_form_html( shedform_get_form_data( $form_id ) );
+
+	// テーマのCSS読み込み後にフォームCSSを追加
+	add_action( 'wp_enqueue_scripts', function () {
+		wp_enqueue_style( 'shed-form', SHEDFORM_URL . 'assets/css/shedform-style.css', array(), SHEDFORM_VERSION );
+	} );
+
+	// ページタイトルを設定
+	add_filter( 'document_title_parts', function ( array $parts ): array {
+		$parts['title'] = esc_html__( 'フォームプレビュー', 'shed-form' );
+		return $parts;
+	} );
+
+	get_header();
+	echo '<div style="padding: 40px 0;">';
+	echo $form_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shedform_render_form_html() returns sanitized HTML
+	echo '</div>';
+	get_footer();
+	exit;
+}
