@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 1.6.22
+Stable tag: 1.6.23
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,7 +87,7 @@ Yes. Go to **Shed Form → Submission History** and click the CSV export button.
 
 = Is there a paid version? =
 
-Shed Form itself is completely free. Optional paid add-ons (MW WP Form Importer, Export/Import, Performance Profiler) are available at [wpshed.jp](https://wpshed.jp/).
+Shed Form itself is completely free. Optional paid add-ons are available at [wpshed.jp](https://wpshed.jp/).
 
 == Third-Party Services ==
 
@@ -134,6 +134,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.6.23 =
+* Fix: Removed specific add-on names from FAQ to reflect current availability.
 
 = 1.6.22 =
 * Fix: Corrected Privacy Policy URL for WP Shed NG Phrase service in Third-Party Services section.
