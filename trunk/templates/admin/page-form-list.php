@@ -1,0 +1,92 @@
+<?php
+/**
+ * Admin template: Form list page.
+ *
+ * @var array $forms Array of form data arrays (id, title, status, created_at, updated_at).
+ */
+defined( 'ABSPATH' ) || exit;
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template file included from admin callback; variables are scoped to this view
+?>
+<div class="wrap">
+	<h1 class="wp-heading-inline"><?php esc_html_e( 'フォーム一覧', 'shed-form' ); ?></h1>
+
+	<button type="button" class="page-title-action" id="shedform-new-form-btn"><?php esc_html_e( '新規作成', 'shed-form' ); ?></button>
+
+	<form method="post" action="" style="display:inline;">
+		<?php wp_nonce_field( 'shedform_admin_nonce', 'shedform_nonce' ); ?>
+		<input type="hidden" name="shedform_action" value="create_sample_dl">
+		<button type="submit" class="page-title-action">
+			<?php esc_html_e( 'サンプル登録', 'shed-form' ); ?>
+		</button>
+	</form>
+
+	<hr class="wp-header-end">
+
+	<!-- Inline new form (hidden by default) -->
+	<div id="shedform-new-form-wrap" style="display:none; margin: 15px 0; padding: 15px; background: #fff; border: 1px solid #ccd0d4;">
+		<form method="post" action="">
+			<?php wp_nonce_field( 'shedform_admin_nonce', 'shedform_nonce' ); ?>
+			<input type="hidden" name="shedform_action" value="create_form">
+			<label>
+				<?php esc_html_e( 'フォームタイトル', 'shed-form' ); ?>:
+				<input type="text" name="form_title" value="" class="regular-text" required>
+			</label>
+			<button type="submit" class="button button-primary"><?php esc_html_e( '作成', 'shed-form' ); ?></button>
+			<button type="button" class="button" id="shedform-new-form-cancel"><?php esc_html_e( 'キャンセル', 'shed-form' ); ?></button>
+		</form>
+	</div>
+
+	<!-- Form list table -->
+	<table class="wp-list-table widefat fixed striped">
+		<thead>
+			<tr>
+				<th scope="col"><?php esc_html_e( 'タイトル', 'shed-form' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'ショートコード', 'shed-form' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'ステータス', 'shed-form' ); ?></th>
+				<th scope="col"><?php esc_html_e( '更新日', 'shed-form' ); ?></th>
+			</tr>
+		</thead>
+		<tbody>
+			<?php if ( empty( $forms ) ) : ?>
+				<tr>
+					<td colspan="4"><?php esc_html_e( 'フォームがありません。', 'shed-form' ); ?></td>
+				</tr>
+			<?php else : ?>
+				<?php foreach ( $forms as $form ) : ?>
+				<tr>
+					<td>
+						<strong>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form['id'] ) ); ?>">
+								<?php echo esc_html( $form['title'] ); ?>
+							</a>
+						</strong>
+						<div class="row-actions">
+							<span class="edit">
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form['id'] ) ); ?>">
+									<?php esc_html_e( '編集', 'shed-form' ); ?>
+								</a> |
+							</span>
+							<span class="trash">
+								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=shedform-forms&action=delete&form_id=' . (int) $form['id'] ), 'shedform_delete_form_' . (int) $form['id'] ) ); ?>"
+								   class="shedform-delete-form"
+								   style="color:#b32d2e;">
+									<?php esc_html_e( '削除', 'shed-form' ); ?>
+								</a>
+							</span>
+						</div>
+					</td>
+					<td><code>[shedform_form id="<?php echo esc_attr( (int) $form['id'] ); ?>"]</code></td>
+					<td>
+						<?php
+						echo (int) $form['status'] === 1
+							? esc_html__( '有効', 'shed-form' )
+							: esc_html__( '無効', 'shed-form' );
+						?>
+					</td>
+					<td><?php echo esc_html( $form['updated_at'] ); ?></td>
+				</tr>
+				<?php endforeach; ?>
+			<?php endif; ?>
+		</tbody>
+	</table>
+</div>

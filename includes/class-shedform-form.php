@@ -151,8 +151,9 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				$turnstile_token = sanitize_text_field( wp_unslash( $_POST['cf-turnstile-response'] ?? '' ) );
 
 				if ( empty( $turnstile_token ) || ! shedform_verify_turnstile( $turnstile_token, shedform_get_client_ip() ) ) {
-					// トークンなし or 検証失敗（再読み込み・期限切れ等）→ エラーなしで入力画面に戻す
-					self::render_input( $form_id, $fields, [], $raw_data, $rows, $settings );
+					$turnstile_error = Shedform_Settings::get( $form_id, 'error_turnstile' )
+						?: esc_html__( 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。', 'shed-form' );
+					self::render_input( $form_id, $fields, array( 'general' => $turnstile_error ), $raw_data, $rows, $settings );
 					return;
 				}
 			}
@@ -334,14 +335,14 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			if ( Shedform_Settings::get( $form_id, 'admin_mail_enabled', '1' ) === '1' ) {
 				$admin_sent = $mailer->send_admin_notification();
-				if ( ! $admin_sent ) {
+				if ( ! $admin_sent && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 					error_log( '[Shed Form] 管理者通知メールの送信に失敗しました。form_id: ' . $form_id ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				}
 			}
 
 			if ( Shedform_Settings::get( $form_id, 'reply_mail_enabled', '1' ) === '1' ) {
 				$reply_sent = $mailer->send_auto_reply();
-				if ( ! $reply_sent ) {
+				if ( ! $reply_sent && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 					error_log( '[Shed Form] 自動返信メールの送信に失敗しました。form_id: ' . $form_id ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				}
 			}

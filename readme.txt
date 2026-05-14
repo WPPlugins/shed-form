@@ -4,8 +4,8 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 1.6.23
-License: GPLv2 or later
+Stable tag: 1.7.3
+License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 A contact form plugin for Japanese websites with confirmation screen, spam protection, and submission history.
@@ -134,6 +134,32 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.7.3 =
+* Fixed: Uploaded files and database records now deleted when a submission is deleted (prevents personal data from remaining on server).
+* Fixed: Cron file cleanup now scans subdirectories recursively (year/month hierarchy).
+* Fixed: Redundant wp_unslash() calls removed from mail settings save handler.
+* Fixed: Console log prefix updated from [WSF] to [Shed Form].
+
+= 1.7.2 =
+* Fixed: Zipcode auto-fill, conditional fields, and consent scroll not working due to dataset attribute name mismatch (wsf → shedform prefix).
+* Fixed: Turnstile verification failure now shows an error message instead of silently re-rendering the form.
+* Fixed: Redundant wp_unslash() calls in settings save handler (title, html, text, error, blocked_ips keys).
+* Fixed: Form deletion now also removes related row records.
+* Fixed: error_log() calls are now gated by WP_DEBUG.
+* Fixed: Cloud phrase "version" value is now sanitized before saving to wp_options.
+* Fixed: Cloud phrases with invalid regex patterns are now filtered out before caching (ReDoS prevention).
+* Fixed: License header notation unified to GPL-2.0-or-later.
+
+= 1.7.1 =
+* Fixed: NG phrase list not saving when phrases contained regex patterns (double wp_unslash corrupted JSON).
+* Fixed: syncJson() not called when phrases array is empty (全クリア not persisting).
+
+= 1.7.0 =
+* Added: Shortcode copy button on the form edit page.
+* Added: Per-form maximum width setting (form_max_width).
+* Added: "協業" and "情報交換" to default NG phrase list.
+* Changed: NG phrase type label updated from "完全一致" to "部分一致（含む）" to accurately reflect matching behavior.
 
 = 1.6.23 =
 * Fix: Removed specific add-on names from FAQ to reflect current availability.

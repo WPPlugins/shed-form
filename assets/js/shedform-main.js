@@ -64,7 +64,7 @@
 		document.querySelectorAll('[data-shedform-zipcode]').forEach(function (input) {
 			input.addEventListener('change', function () {
 				var zip = this.value.replace(/[^0-9]/g, '');
-				var targetsJson = this.dataset.wsfZipcodeTargets || '{}';
+				var targetsJson = this.dataset.shedformZipcodeTargets || '{}';
 				var targets;
 				try {
 					targets = JSON.parse(targetsJson);
@@ -93,7 +93,7 @@
 						shedform_clear_zipcode_error(input);
 					})
 					.catch(function (e) {
-						console.error('[WSF] 郵便番号検索エラー', e);
+						console.error('[Shed Form] 郵便番号検索エラー', e);
 					});
 			});
 		});
@@ -118,7 +118,7 @@
 	// スクロール強制の同意チェックボックス
 	function shedform_init_consent_scroll() {
 		document.querySelectorAll('.shedform-consent-scroll-box').forEach(function (box) {
-			var targetName = box.dataset.wsfScrollTarget;
+			var targetName = box.dataset.shedformScrollTarget;
 			var input = document.querySelector('[name="' + targetName + '"]');
 
 			if (!input) return;
@@ -194,7 +194,7 @@
 		document.querySelectorAll('[data-shedform-conditions]').forEach(function (trigger) {
 			var conditions;
 			try {
-				conditions = JSON.parse(trigger.dataset.wsfConditions);
+				conditions = JSON.parse(trigger.dataset.shedformConditions);
 			} catch (e) {
 				return;
 			}

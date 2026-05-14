@@ -1191,7 +1191,7 @@
 
             // Layout settings
             var layoutKeys = [
-                'layout_style', 'label_width',
+                'layout_style', 'label_width', 'form_max_width',
                 'required_badge', 'optional_badge', 'required_text', 'optional_text'
             ];
             layoutKeys.forEach(function (key) {
@@ -1303,6 +1303,50 @@
             });
         });
     }
+
+    /* -------------------------------------------------------
+     * Shortcode copy button (form edit page)
+     * ------------------------------------------------------- */
+    (function () {
+        var copyBtn = document.getElementById('shedform-copy-shortcode-btn');
+        if (!copyBtn) return;
+        copyBtn.addEventListener('click', function () {
+            var shortcode = this.getAttribute('data-shortcode');
+            navigator.clipboard.writeText(shortcode).then(function () {
+                var msg = document.getElementById('shedform-copy-shortcode-msg');
+                if (!msg) return;
+                msg.style.display = 'inline';
+                setTimeout(function () { msg.style.display = 'none'; }, 2000);
+            }).catch(function () {
+                /* clipboard unavailable (non-HTTPS or permission denied) — silent */
+            });
+        });
+    }());
+
+    /* -------------------------------------------------------
+     * Form max-width: num + unit select → hidden field sync
+     * ------------------------------------------------------- */
+    (function () {
+        var numEl  = document.getElementById('shedform-form-max-width-num');
+        var unitEl = document.getElementById('shedform-form-max-width-unit');
+        var hidEl  = document.getElementById('shedform-form-max-width');
+        if (!numEl || !unitEl || !hidEl) return;
+
+        function syncMaxWidth() {
+            var unit = unitEl.value;
+            if (unit === 'none') {
+                numEl.disabled = true;
+                hidEl.value = 'none';
+            } else {
+                numEl.disabled = false;
+                var num = numEl.value.trim();
+                hidEl.value = num !== '' ? num + unit : '800px';
+            }
+        }
+
+        numEl.addEventListener('input', syncMaxWidth);
+        unitEl.addEventListener('change', syncMaxWidth);
+    }());
 
     /* -------------------------------------------------------
      * Postbox toggle
@@ -1466,9 +1510,11 @@
                 var formId = document.getElementById('shedform-form-id');
                 var data = {};
                 if (formId) data.form_id = formId.value;
+                var maxWidthEl = document.getElementById('shedform-form-max-width');
                 data.settings = {
                     layout_style: layoutSelect.value,
-                    label_width: document.getElementById('shedform-label-width').value
+                    label_width: document.getElementById('shedform-label-width').value,
+                    form_max_width: maxWidthEl ? maxWidthEl.value : ''
                 };
                 shedform_admin_ajax('shedform_save_settings', data, function (json) {
                     var msg = document.querySelector('.shedform-layout-saved-msg');
@@ -2059,9 +2105,10 @@
         var editIndex = -1; // -1 = new, >= 0 = editing
 
         var sectionLabels = { greeting: '挨拶文', body: '本文', closing: '締め', any: '共通' };
-        var typeLabels    = { exact: '完全一致', regex: '正規表現' };
+        var typeLabels    = { exact: '部分一致（含む）', regex: '正規表現' };
 
         function renderTable() {
+            syncJson();
             listEl.innerHTML = '';
             if (phrases.length === 0) {
                 listEl.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#787c82;">フレーズが登録されていません</td></tr>';
@@ -2082,7 +2129,6 @@
                     '</td>';
                 listEl.appendChild(tr);
             });
-            syncJson();
         }
 
         function syncJson() {
@@ -2371,7 +2417,7 @@
 
         if ( data.hits.length ) {
             var sectionLabels = { greeting: '挨拶文', body: '本文', closing: '締め', bonus: 'ボーナス', any: '共通' };
-            var typeLabels    = { exact: '完全一致', regex: '正規表現', bonus: 'ボーナス' };
+            var typeLabels    = { exact: '部分一致（含む）', regex: '正規表現', bonus: 'ボーナス' };
 
             html += '<table class="widefat striped shedform-spam-hits-table">'
                 + '<thead><tr>'

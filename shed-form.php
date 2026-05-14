@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.6.23
+ * Version:     1.7.3
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.6.23' );
+define( 'SHEDFORM_VERSION', '1.7.3' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -824,7 +824,9 @@ function shedform_check_blocked_phrases( int $form_id, string $text ): array {
 				ini_set( 'pcre.recursion_limit', $prev_rec ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value
 			}
 			if ( false === $result || PREG_BACKTRACK_LIMIT_ERROR === preg_last_error() ) {
+				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( '[Shed Form] Skipped regex (invalid or backtrack limit exceeded): ' . $phrase ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			}
 				continue;
 			}
 			$matched = (bool) $result;
@@ -1007,7 +1009,8 @@ function shedform_get_builtin_blocked_phrases(): array {
 		array( 'phrase' => '採用支援サービス',                     'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
 		array( 'phrase' => 'ホームページ制作会社',                 'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
 		array( 'phrase' => 'システム開発会社でございます',         'type' => 'exact', 'score' => 60, 'section' => 'body', 'enabled' => true ),
-		array( 'phrase' => '協業のご提案',                         'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
+		array( 'phrase' => '協業',                                 'type' => 'exact', 'score' => 60, 'section' => 'any',  'enabled' => true ),
+		array( 'phrase' => '情報交換',                             'type' => 'exact', 'score' => 50, 'section' => 'any',  'enabled' => true ),
 		array( 'phrase' => 'マーケティング支援',                   'type' => 'exact', 'score' => 40, 'section' => 'body', 'enabled' => true ),
 		array( 'phrase' => 'コスト削減',                           'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
 		array( 'phrase' => '業務効率化',                           'type' => 'exact', 'score' => 20, 'section' => 'body', 'enabled' => true ),
@@ -1058,6 +1061,21 @@ function shedform_get_builtin_blocked_phrases(): array {
  * クラウドからNGフレーズを取得してキャッシュに保存する
  */
 function shedform_fetch_cloud_phrases(): array|false {
+	// ループバック回避: 配信元と同一ホストの場合はフィルター経由で直接取得する。
+	// wpshed-site が shedform_cloud_phrases_direct フックに登録し、HTTP を使わずデータを返す。
+	$direct = apply_filters( 'shedform_cloud_phrases_direct', false );
+	if ( false !== $direct ) {
+		if ( ! is_array( $direct ) ) {
+			return false;
+		}
+		$phrases = is_array( $direct['phrases'] ?? null ) ? $direct['phrases'] : array();
+		$phrases = shedform_sanitize_cloud_phrases( $phrases );
+		update_option( 'shedform_default_phrases_cache', $phrases );
+		update_option( 'shedform_phrases_cache_version', sanitize_text_field( $direct['version'] ?? '' ) );
+		update_option( 'shedform_phrases_cache_updated', current_time( 'mysql' ) );
+		return $phrases;
+	}
+
 	$response = wp_remote_get(
 		'https://wpshed.jp/wp-json/wpshed/v1/phrases',
 		array( 'timeout' => 10 )
@@ -1075,11 +1093,36 @@ function shedform_fetch_cloud_phrases(): array|false {
 		return false;
 	}
 
-	update_option( 'shedform_default_phrases_cache', $body['phrases'] );
-	update_option( 'shedform_phrases_cache_version', $body['version'] );
+	$phrases = shedform_sanitize_cloud_phrases( $body['phrases'] );
+	update_option( 'shedform_default_phrases_cache', $phrases );
+	update_option( 'shedform_phrases_cache_version', sanitize_text_field( $body['version'] ?? '' ) );
 	update_option( 'shedform_phrases_cache_updated', current_time( 'mysql' ) );
 
-	return $body['phrases'];
+	return $phrases;
+}
+
+/**
+ * クラウドから取得したフレーズ配列をキャッシュ保存前に検証・サニタイズする。
+ * regex タイプのパターンは保存前に shedform_validate_regex_phrase() でチェックし、
+ * 不正なパターンを除外することで ReDoS を防ぐ。
+ *
+ * @param array $phrases 取得したフレーズ配列。
+ * @return array 安全なフレーズのみを含む配列。
+ */
+function shedform_sanitize_cloud_phrases( array $phrases ): array {
+	$safe = array();
+	foreach ( $phrases as $item ) {
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		if ( ( $item['type'] ?? 'exact' ) === 'regex' ) {
+			if ( ! shedform_validate_regex_phrase( $item['phrase'] ?? '' ) ) {
+				continue;
+			}
+		}
+		$safe[] = $item;
+	}
+	return $safe;
 }
 
 /**
@@ -1495,18 +1538,20 @@ function shedform_cron_cleanup_files(): void {
 	if ( ! is_dir( $dir ) ) {
 		return;
 	}
-	$files = glob( $dir . '*' );
-	if ( ! is_array( $files ) ) {
-		return;
-	}
 	$threshold = time() - DAY_IN_SECONDS;
-	foreach ( $files as $f ) {
-		$basename = basename( $f );
-		if ( $basename === '.htaccess' || $basename === 'index.php' ) {
+	$iterator  = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $dir, RecursiveDirectoryIterator::SKIP_DOTS )
+	);
+	foreach ( $iterator as $f ) {
+		if ( ! $f->isFile() ) {
 			continue;
 		}
-		if ( is_file( $f ) && filemtime( $f ) < $threshold ) {
-			wp_delete_file( $f );
+		$basename = $f->getBasename();
+		if ( '.htaccess' === $basename || 'index.php' === $basename ) {
+			continue;
+		}
+		if ( $f->getMTime() < $threshold ) {
+			wp_delete_file( $f->getPathname() );
 		}
 	}
 }

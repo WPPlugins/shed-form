@@ -21,6 +21,10 @@ if ( ( $settings['expiry_enabled'] ?? '0' ) === '1' ) {
 		echo ' data-shedform-expiry-msg="' . esc_attr( $settings['expiry_after_message'] ) . '"';
 	}
 }
+$shedform_max_w = trim( $settings['form_max_width'] ?? '' );
+if ( $shedform_max_w !== '' ) {
+	echo ' style="max-width:' . esc_attr( $shedform_max_w ) . ';"';
+}
 ?>>
 
 	<?php if ( ! empty( $errors['general'] ) ) : ?>

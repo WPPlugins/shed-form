@@ -1,0 +1,432 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+if ( ! class_exists( 'Shedform_Mailer' ) ) {
+
+	class Shedform_Mailer {
+
+		/** @var int フォームID */
+		private int $form_id;
+
+		/** @var array DBから取得したフィールド定義 */
+		private array $fields;
+
+		/** @var array field_key => 送信値 */
+		private array $values;
+
+		/** @var string 採番されたシリアル番号（空の場合あり） */
+		private string $serial;
+
+		/** @var int|null 送信履歴ID（紐付け用） */
+		private ?int $submission_id = null;
+
+		/** @var array 添付ファイルパス一覧 */
+		private array $attachments = array();
+
+		public function __construct( int $form_id, array $fields, array $values ) {
+			$this->form_id = $form_id;
+			$this->fields  = $fields;
+			$this->values  = $values;
+			$this->serial  = $this->generate_serial();
+		}
+
+		/**
+		 * 送信履歴IDをセットする
+		 *
+		 * @param int $submission_id 送信履歴ID
+		 */
+		public function set_submission_id( int $submission_id ): void {
+			$this->submission_id = $submission_id;
+		}
+
+		/**
+		 * 添付ファイルパスをセットする（shed-form アップロードディレクトリ配下のみ許可）
+		 *
+		 * @param array $paths ファイルパスの配列
+		 */
+		public function set_attachments( array $paths ): void {
+			$base = realpath( shedform_get_upload_base_dir() );
+			if ( ! $base ) {
+				$this->attachments = array();
+				return;
+			}
+			// Trailing separator prevents "shed-form-evil/" from matching the prefix.
+			$allowed_base = rtrim( $base, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR;
+			$validated    = array();
+			foreach ( $paths as $path ) {
+				$real = realpath( $path );
+				if ( $real && str_starts_with( $real, $allowed_base ) && is_file( $real ) ) {
+					$validated[] = $real;
+				}
+			}
+			$this->attachments = $validated;
+		}
+
+		/**
+		 * 管理者通知メールを送信する
+		 */
+		public function send_admin_notification(): bool {
+			$settings = Shedform_Settings::get_all( $this->form_id );
+
+			$to = ! empty( $settings['admin_email_to'] )
+				? $settings['admin_email_to']
+				: get_option( 'admin_email' );
+			$to = str_replace( array( "\r", "\n" ), '', $to );
+			if ( ! is_email( $to ) ) {
+				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+					error_log( sprintf( '[Shed Form] Invalid admin_email_to for form_id=%d', $this->form_id ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				}
+				return false;
+			}
+
+			$default_subject = '[{site_name}] {subject}';
+			$subject_template = ! empty( $settings['admin_email_subject'] )
+				? $settings['admin_email_subject']
+				: $default_subject;
+			$subject = str_replace( array( "\r", "\n" ), ' ', $this->replace_variables( $subject_template ) );
+
+			$default_body = "{site_name} にお問い合わせがありました。\n\n"
+				. "──────────────────────────────\n"
+				. "{all_fields}\n"
+				. "──────────────────────────────\n\n"
+				. "送信日時: {date}\n";
+			if ( $this->serial !== '' ) {
+				$default_body .= "受付番号: {serial}\n";
+			}
+			$body_template = ! empty( $settings['admin_email_body'] )
+				? $settings['admin_email_body']
+				: $default_body;
+			$body = $this->replace_variables( $body_template );
+
+			$headers = array(
+				'Content-Type: text/plain; charset=UTF-8',
+				'From: ' . $this->get_from_header(),
+			);
+
+			// Reply-To: 設定値優先（{field_key} 形式のプレースホルダを展開）、未設定なら送信者のメールアドレス
+			// MW WP Form 由来の admin_mail_reply_to に {Email} のようなフィールド参照が入るパターンを
+			// 正しく解決するため replace_variables() を通す。改行除去はヘッダ注入対策として展開後に実施。
+			$reply_to = ! empty( $settings['admin_email_reply_to'] )
+				? $this->replace_variables( $settings['admin_email_reply_to'] )
+				: $this->find_email_value();
+			$reply_to = str_replace( array( "\r", "\n" ), '', $reply_to );
+			if ( $reply_to && is_email( $reply_to ) ) {
+				$headers[] = 'Reply-To: ' . $reply_to;
+			}
+
+			// CC
+			if ( ! empty( $settings['admin_email_cc'] ) ) {
+				$cc_list = array_map( 'trim', explode( ',', $settings['admin_email_cc'] ) );
+				foreach ( $cc_list as $cc ) {
+					if ( is_email( $cc ) ) {
+						$headers[] = 'Cc: ' . $cc;
+					}
+				}
+			}
+
+			// BCC
+			if ( ! empty( $settings['admin_email_bcc'] ) ) {
+				$bcc_list = array_map( 'trim', explode( ',', $settings['admin_email_bcc'] ) );
+				foreach ( $bcc_list as $bcc ) {
+					if ( is_email( $bcc ) ) {
+						$headers[] = 'Bcc: ' . $bcc;
+					}
+				}
+			}
+
+			$result = wp_mail( $to, $subject, $body, $headers, $this->attachments );
+
+			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+					sprintf(
+						'[Shed Form] Admin notification failed for form_id=%d, to=%s',
+						$this->form_id,
+						$to
+					)
+				);
+			}
+
+			// メール送信ログを記録
+			shedform_log_mail( array(
+				'submission_id' => $this->submission_id,
+				'mail_type'     => 'admin_notification',
+				'to_email'      => $to,
+				'cc_email'      => shedform_extract_header( $headers, 'Cc' ),
+				'bcc_email'     => shedform_extract_header( $headers, 'Bcc' ),
+				'subject'       => $subject,
+				'body'          => $body,
+				'status'        => $result ? 'sent' : 'failed',
+				'error_message' => $result ? null : 'wp_mail returned false',
+			) );
+
+			return $result;
+		}
+
+		/**
+		 * 自動返信メールを送信する
+		 */
+		public function send_auto_reply(): bool {
+			$settings = Shedform_Settings::get_all( $this->form_id );
+
+			// TO: 設定値のテンプレート変数を展開、未設定なら最初のemailフィールド
+			$to = ! empty( $settings['reply_email_to'] )
+				? $this->replace_variables( $settings['reply_email_to'] )
+				: $this->find_email_value();
+
+			if ( ! $to || ! is_email( $to ) ) {
+				return false;
+			}
+
+			$default_subject = '【{site_name}】お問い合わせを受け付けました';
+			$subject_template = ! empty( $settings['reply_email_subject'] )
+				? $settings['reply_email_subject']
+				: $default_subject;
+			$subject = str_replace( array( "\r", "\n" ), ' ', $this->replace_variables( $subject_template ) );
+
+			$default_body = "この度はお問い合わせいただきありがとうございます。\n"
+				. "以下の内容でお問い合わせを受け付けました。\n\n"
+				. "──────────────────────────────\n"
+				. "{all_fields}\n"
+				. "──────────────────────────────\n\n"
+				. "送信日時: {date}\n";
+			if ( $this->serial !== '' ) {
+				$default_body .= "受付番号: {serial}\n";
+			}
+			$default_body .= "\n内容を確認のうえ、担当者よりご連絡いたします。\n"
+				. "しばらくお待ちくださいますようお願いいたします。\n\n"
+				. "──────────────────────────────\n"
+				. "{site_name}\n"
+				. "{site_url}\n";
+
+			$body_template = ! empty( $settings['reply_email_body'] )
+				? $settings['reply_email_body']
+				: $default_body;
+			$body = $this->replace_variables( $body_template );
+
+			$headers = array(
+				'Content-Type: text/plain; charset=UTF-8',
+				'From: ' . $this->get_from_header(),
+			);
+
+			// Reply-To: {field_key} プレースホルダ対応（admin 通知側と同じ挙動）
+			$reply_to_addr = ! empty( $settings['reply_email_reply_to'] )
+				? $this->replace_variables( $settings['reply_email_reply_to'] )
+				: '';
+			$reply_to_addr = str_replace( array( "\r", "\n" ), '', $reply_to_addr );
+			if ( $reply_to_addr && is_email( $reply_to_addr ) ) {
+				$headers[] = 'Reply-To: ' . $reply_to_addr;
+			}
+
+			// CC
+			if ( ! empty( $settings['reply_email_cc'] ) ) {
+				$cc_list = array_map( 'trim', explode( ',', $settings['reply_email_cc'] ) );
+				foreach ( $cc_list as $cc ) {
+					if ( is_email( $cc ) ) {
+						$headers[] = 'Cc: ' . $cc;
+					}
+				}
+			}
+
+			// BCC
+			if ( ! empty( $settings['reply_email_bcc'] ) ) {
+				$bcc_list = array_map( 'trim', explode( ',', $settings['reply_email_bcc'] ) );
+				foreach ( $bcc_list as $bcc ) {
+					if ( is_email( $bcc ) ) {
+						$headers[] = 'Bcc: ' . $bcc;
+					}
+				}
+			}
+
+			$result = wp_mail( $to, $subject, $body, $headers );
+
+			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+					sprintf(
+						'[Shed Form] Auto-reply failed for form_id=%d, to=%s',
+						$this->form_id,
+						$to
+					)
+				);
+			}
+
+			// メール送信ログを記録
+			shedform_log_mail( array(
+				'submission_id' => $this->submission_id,
+				'mail_type'     => 'auto_reply',
+				'to_email'      => $to,
+				'cc_email'      => shedform_extract_header( $headers, 'Cc' ),
+				'bcc_email'     => shedform_extract_header( $headers, 'Bcc' ),
+				'subject'       => $subject,
+				'body'          => $body,
+				'status'        => $result ? 'sent' : 'failed',
+				'error_message' => $result ? null : 'wp_mail returned false',
+			) );
+
+			return $result;
+		}
+
+		/**
+		 * テンプレート変数を置換する
+		 */
+		public function replace_variables( string $template ): string {
+			$replacements = array(
+				'{site_name}'  => get_bloginfo( 'name' ),
+				'{site_url}'   => home_url(),
+				'{domain}'     => wp_parse_url( home_url(), PHP_URL_HOST ),
+				'{date}'       => wp_date( 'Y-m-d H:i:s' ),
+				'{serial}'     => $this->serial,
+				'{all_fields}' => $this->build_all_fields(),
+			);
+
+			// {subject} の置換（後方互換）
+			$subject_value = '';
+			if ( isset( $this->values['shedform_subject'] ) ) {
+				$subject_value = $this->values['shedform_subject'];
+			}
+			$replacements['{subject}'] = $subject_value;
+
+			// 各フィールドのキーに対応する変数を置換
+			foreach ( $this->fields as $field ) {
+				$key = $field['field_key'] ?? '';
+				if ( $key === '' ) {
+					continue;
+				}
+				$value = $this->values[ $key ] ?? '';
+				if ( is_array( $value ) ) {
+					$value = implode( '、', $value );
+				}
+				$replacements[ '{' . $key . '}' ] = $value;
+			}
+
+			return str_replace(
+				array_keys( $replacements ),
+				array_values( $replacements ),
+				$template
+			);
+		}
+
+		/**
+		 * 全フィールドをテキストブロックとして組み立てる
+		 * フロントエンドと同じ行順序（row sort_order → col_index）で出力する
+		 */
+		public function build_all_fields(): string {
+			$lines = array();
+
+			// 行の sort_order を取得してフィールドを行順に並び替え
+			$rows = Shedform_Row_Manager::get_by_form( $this->form_id );
+			$row_order = array();
+			foreach ( $rows as $i => $row ) {
+				$row_order[ (int) $row['id'] ] = $i;
+			}
+
+			$sorted_fields = $this->fields;
+			usort( $sorted_fields, function ( $a, $b ) use ( $row_order ) {
+				$a_row = $row_order[ (int) ( $a['row_id'] ?? 0 ) ] ?? 9999;
+				$b_row = $row_order[ (int) ( $b['row_id'] ?? 0 ) ] ?? 9999;
+				if ( $a_row !== $b_row ) {
+					return $a_row - $b_row;
+				}
+				return ( (int) ( $a['col_index'] ?? 0 ) ) - ( (int) ( $b['col_index'] ?? 0 ) );
+			} );
+
+			foreach ( $sorted_fields as $field ) {
+				$type = $field['field_type'] ?? '';
+				$key  = $field['field_key'] ?? '';
+
+				// hiddenフィールドはスキップ
+				if ( $type === 'hidden' ) {
+					continue;
+				}
+
+				$label = $field['label'] ?? $key;
+
+				// fileフィールド（メール本文にはファイル名のみ記載）
+				if ( $type === 'file' ) {
+					$file_val = $this->values[ $key ] ?? '';
+					if ( ! empty( $file_val ) ) {
+						$lines[] = $label . ': ' . $file_val;
+					}
+					continue;
+				}
+				$value = $this->values[ $key ] ?? '';
+				$lines[] = $label . ': ' . Shedform_Form::get_display_value( $field, $value );
+			}
+
+			return implode( "\n", $lines );
+		}
+
+		/**
+		 * シリアル番号を採番する
+		 */
+		private function generate_serial(): string {
+			$enabled = Shedform_Settings::get( $this->form_id, 'serial_enabled' );
+			if ( $enabled !== '1' ) {
+				return '';
+			}
+
+			$prefix  = Shedform_Settings::get( $this->form_id, 'serial_prefix' ) ?: 'FORM';
+			$digits  = (int) ( Shedform_Settings::get( $this->form_id, 'serial_digits' ) ?: 6 );
+
+			// アトミック更新で Race Condition を防止
+			global $wpdb;
+			$table = $wpdb->prefix . 'shedform_form_settings';
+			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+				$wpdb->prepare(
+					"UPDATE {$table} SET setting_value = setting_value + 1 WHERE form_id = %d AND setting_key = 'serial_current'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
+					$this->form_id
+				)
+			);
+			$next = (int) Shedform_Settings::get( $this->form_id, 'serial_current' );
+
+			$number_part = str_pad( (string) $next, $digits, '0', STR_PAD_LEFT );
+
+			return $prefix . '-' . $number_part;
+		}
+
+		/**
+		 * 差出人ヘッダーを組み立てる
+		 */
+		private function get_from_header(): string {
+			$from_name = Shedform_Settings::get( $this->form_id, 'admin_email_from_name' );
+			if ( empty( $from_name ) ) {
+				$from_name = get_bloginfo( 'name' );
+			}
+			$from_name = $this->replace_variables( $from_name );
+			$from_name = str_replace( array( "\r", "\n" ), '', $from_name );
+
+			$from_email = Shedform_Settings::get( $this->form_id, 'admin_email_from_email' );
+			if ( empty( $from_email ) ) {
+				$from_email = 'noreply@' . wp_parse_url( home_url(), PHP_URL_HOST );
+			}
+			$from_email = $this->replace_variables( $from_email );
+			$from_email = sanitize_email( $from_email );
+
+			// RFC 2047 MIME エンコードで非 ASCII 文字とヘッダー注入を防止
+			$encoded_name = mb_encode_mimeheader( $from_name, 'UTF-8', 'B', "\r\n" );
+			return sprintf( '%s <%s>', $encoded_name, $from_email );
+		}
+
+		/**
+		 * シリアル番号を返す
+		 */
+		public function get_serial(): string {
+			return $this->serial;
+		}
+
+		/**
+		 * フィールド定義からメールアドレスの値を取得する
+		 */
+		private function find_email_value(): string {
+			foreach ( $this->fields as $field ) {
+				if ( ( $field['field_type'] ?? '' ) === 'email' ) {
+					$key = $field['field_key'] ?? '';
+					if ( $key !== '' && ! empty( $this->values[ $key ] ) ) {
+						return $this->values[ $key ];
+					}
+				}
+			}
+
+			return '';
+		}
+	}
+}

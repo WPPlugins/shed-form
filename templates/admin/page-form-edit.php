@@ -51,6 +51,17 @@ $column_counts = array(
 		?>
 	</h1>
 
+	<p style="margin:4px 0 12px;">
+		<code id="shedform-edit-shortcode">[shedform_form id="<?php echo esc_attr( (int) $form_id ); ?>"]</code>
+		<button type="button" class="button button-small" id="shedform-copy-shortcode-btn"
+			data-shortcode="[shedform_form id=&quot;<?php echo esc_attr( (int) $form_id ); ?>&quot;]">
+			<?php esc_html_e( 'コピー', 'shed-form' ); ?>
+		</button>
+		<span id="shedform-copy-shortcode-msg" style="display:none; margin-left:6px; color:#46b450;">
+			<?php esc_html_e( 'コピーしました', 'shed-form' ); ?>
+		</span>
+	</p>
+
 	<nav class="nav-tab-wrapper">
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form_id . '&tab=fields' ) ); ?>"
 		   class="nav-tab <?php echo 'fields' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
@@ -87,6 +98,32 @@ $column_counts = array(
 			</select>
 			<label for="shedform-label-width" class="shedform-layout-bar-label-width"><?php esc_html_e( 'ラベル幅', 'shed-form' ); ?></label>
 			<input type="text" id="shedform-label-width" name="label_width" value="<?php echo esc_attr( $settings['label_width'] ?? '30%' ); ?>" class="small-text shedform-layout-bar-label-width">
+			<?php
+			$mw_raw = $settings['form_max_width'] ?? '';
+			if ( '' === $mw_raw ) {
+				$mw_num  = '800';
+				$mw_unit = 'px';
+				$mw_raw  = '800px';
+			} elseif ( 'none' === $mw_raw ) {
+				$mw_num  = '';
+				$mw_unit = 'none';
+			} else {
+				preg_match( '/^(\d+(?:\.\d+)?)(px|%|em|rem|vw)$/', $mw_raw, $mw_m );
+				$mw_num  = $mw_m[1] ?? '800';
+				$mw_unit = $mw_m[2] ?? 'px';
+			}
+			?>
+			<label><?php esc_html_e( '最大幅', 'shed-form' ); ?></label>
+			<input type="number" id="shedform-form-max-width-num" value="<?php echo esc_attr( $mw_num ); ?>" class="small-text" min="0" style="width:60px;"<?php echo 'none' === $mw_unit ? ' disabled' : ''; ?>>
+			<select id="shedform-form-max-width-unit" style="width:auto; min-width:0;">
+				<option value="px"  <?php selected( $mw_unit, 'px' ); ?>>px</option>
+				<option value="%"   <?php selected( $mw_unit, '%' ); ?>>%</option>
+				<option value="em"  <?php selected( $mw_unit, 'em' ); ?>>em</option>
+				<option value="rem" <?php selected( $mw_unit, 'rem' ); ?>>rem</option>
+				<option value="vw"  <?php selected( $mw_unit, 'vw' ); ?>>vw</option>
+				<option value="none" <?php selected( $mw_unit, 'none' ); ?>>none</option>
+			</select>
+			<input type="hidden" id="shedform-form-max-width" name="form_max_width" value="<?php echo esc_attr( $mw_raw ); ?>">
 			<button type="button" class="button shedform-save-layout-btn"><?php esc_html_e( 'レイアウト保存', 'shed-form' ); ?></button>
 			<span class="shedform-layout-saved-msg" style="display:none; color:#00a32a; font-size:13px;"><?php esc_html_e( '保存しました', 'shed-form' ); ?></span>
 		</div>
@@ -991,7 +1028,7 @@ $column_counts = array(
 								<tr>
 									<th><?php esc_html_e( 'マッチ方式', 'shed-form' ); ?></th>
 									<td>
-										<label><input type="radio" name="shedform_phrase_type" value="exact" checked> <?php esc_html_e( '完全一致（デフォルト）', 'shed-form' ); ?></label><br>
+										<label><input type="radio" name="shedform_phrase_type" value="exact" checked> <?php esc_html_e( '部分一致（含む）', 'shed-form' ); ?></label><br>
 										<label><input type="radio" name="shedform_phrase_type" value="regex"> <?php esc_html_e( '正規表現（上級者向け）', 'shed-form' ); ?></label>
 										<div id="shedform-regex-hint" class="description" style="display:none; margin-top:8px; padding:8px; background:#f0f6fc; border-radius:3px;">
 											<p style="margin:0 0 4px">/ で囲まないでください。</p>

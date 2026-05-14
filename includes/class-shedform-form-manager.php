@@ -128,6 +128,9 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 			// Delete related fields.
 			$wpdb->delete( $fields_table, array( 'form_id' => $form_id ), array( '%d' ) );
 
+			// Delete related rows.
+			Shedform_Row_Manager::delete_by_form( $form_id );
+
 			// Delete related settings.
 			$wpdb->delete( $settings_table, array( 'form_id' => $form_id ), array( '%d' ) );
 

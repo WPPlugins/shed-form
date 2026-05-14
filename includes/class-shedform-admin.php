@@ -518,7 +518,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			// Update form title.
 			if ( isset( $settings['title'] ) ) {
 				Shedform_Form_Manager::update( $form_id, array(
-					'title' => sanitize_text_field( wp_unslash( $settings['title'] ) ),
+					'title' => sanitize_text_field( $settings['title'] ),
 				) );
 			}
 
@@ -526,13 +526,14 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$html_keys = array( 'complete_message', 'form_description', 'expiry_before_message', 'expiry_after_message' );
 			foreach ( $html_keys as $key ) {
 				if ( isset( $settings[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, wp_kses_post( wp_unslash( $settings[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, wp_kses_post( $settings[ $key ] ) );
 				}
 			}
 
 			// Single-line settings (sanitize with sanitize_text_field).
 			$text_keys = array(
 				'save_submission', 'file_save_to_server',
+				'form_max_width',
 			'expiry_enabled', 'expiry_start', 'expiry_end',
 				'serial_enabled', 'serial_prefix', 'serial_digits',
 				'layout_style', 'label_width',
@@ -545,7 +546,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			);
 			foreach ( $text_keys as $key ) {
 				if ( isset( $settings[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_text_field( wp_unslash( $settings[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $settings[ $key ] ) );
 				}
 			}
 
@@ -571,18 +572,18 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			);
 			foreach ( $error_keys as $key ) {
 				if ( isset( $settings[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_text_field( wp_unslash( $settings[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $settings[ $key ] ) );
 				}
 			}
 
 			// Blocked IPs (plain textarea).
 			if ( isset( $settings['blocked_ips'] ) ) {
-				Shedform_Settings::set( $form_id, 'blocked_ips', sanitize_textarea_field( wp_unslash( $settings['blocked_ips'] ) ) );
+				Shedform_Settings::set( $form_id, 'blocked_ips', sanitize_textarea_field( $settings['blocked_ips'] ) );
 			}
 
 			// Blocked phrases: accept full JSON with type/section/score.
 			if ( isset( $settings['blocked_phrases'] ) ) {
-				$raw = wp_unslash( $settings['blocked_phrases'] );
+				$raw = $settings['blocked_phrases']; // already unslashed at line 516
 				$arr = json_decode( $raw, true );
 
 				if ( is_array( $arr ) ) {
@@ -631,7 +632,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$email_keys = array( 'admin_email_to', 'admin_email_from_email' );
 			foreach ( $email_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_email( wp_unslash( $mail[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_email( $mail[ $key ] ) );
 				}
 			}
 
@@ -639,7 +640,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$reply_to_keys = array( 'admin_email_reply_to', 'reply_email_reply_to' );
 			foreach ( $reply_to_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_email( wp_unslash( $mail[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_email( $mail[ $key ] ) );
 				}
 			}
 
@@ -647,7 +648,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$csv_keys = array( 'admin_email_cc', 'admin_email_bcc', 'reply_email_cc', 'reply_email_bcc' );
 			foreach ( $csv_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_text_field( wp_unslash( $mail[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $mail[ $key ] ) );
 				}
 			}
 
@@ -655,7 +656,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$text_keys = array( 'admin_email_subject', 'admin_email_from_name', 'reply_email_subject', 'reply_email_to' );
 			foreach ( $text_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_text_field( wp_unslash( $mail[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $mail[ $key ] ) );
 				}
 			}
 
@@ -663,7 +664,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$body_keys = array( 'admin_email_body', 'reply_email_body' );
 			foreach ( $body_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_textarea_field( wp_unslash( $mail[ $key ] ) ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_textarea_field( $mail[ $key ] ) );
 				}
 			}
 
@@ -1405,11 +1406,23 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$table_sub        = $wpdb->prefix . 'shedform_submissions';
 			$table_sub_fields = $wpdb->prefix . 'shedform_submission_fields';
 			$table_sub_memos  = $wpdb->prefix . 'shedform_submission_memos';
+			$table_sub_files  = $wpdb->prefix . 'shedform_submission_files';
+
+			// サーバー保存済み添付ファイルを削除（個人情報の残留防止）
+			$file_paths = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->prepare( "SELECT file_path FROM {$table_sub_files} WHERE submission_id = %d", $sub_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			);
+			foreach ( $file_paths as $path ) {
+				if ( is_string( $path ) && file_exists( $path ) ) {
+					wp_delete_file( $path );
+				}
+			}
 
 			// 関連データを削除
+			$wpdb->delete( $table_sub_files,  array( 'submission_id' => $sub_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->delete( $table_sub_fields, array( 'submission_id' => $sub_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->delete( $table_sub_memos, array( 'submission_id' => $sub_id ), array( '%d' ) );  // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->delete( $table_sub, array( 'id' => $sub_id ), array( '%d' ) );                   // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->delete( $table_sub_memos,  array( 'submission_id' => $sub_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->delete( $table_sub,        array( 'id' => $sub_id ),            array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
 			wp_send_json_success( __( '送信データを削除しました。', 'shed-form' ) );
 		}

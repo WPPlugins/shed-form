@@ -73,7 +73,9 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				: get_option( 'admin_email' );
 			$to = str_replace( array( "\r", "\n" ), '', $to );
 			if ( ! is_email( $to ) ) {
-				error_log( sprintf( '[Shed Form] Invalid admin_email_to for form_id=%d', $this->form_id ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+					error_log( sprintf( '[Shed Form] Invalid admin_email_to for form_id=%d', $this->form_id ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				}
 				return false;
 			}
 
@@ -134,7 +136,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 
 			$result = wp_mail( $to, $subject, $body, $headers, $this->attachments );
 
-			if ( ! $result ) {
+			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 					sprintf(
 						'[Shed Form] Admin notification failed for form_id=%d, to=%s',
@@ -237,7 +239,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 
 			$result = wp_mail( $to, $subject, $body, $headers );
 
-			if ( ! $result ) {
+			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 					sprintf(
 						'[Shed Form] Auto-reply failed for form_id=%d, to=%s',
