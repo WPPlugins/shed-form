@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.7.3
+ * Version:     1.7.4
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -12,12 +12,12 @@
  * Domain Path: /languages
  * Requires at least: 6.0
  * Requires PHP: 8.1
- * Tested up to: 6.9
+ * Tested up to: 7.0
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.7.3' );
+define( 'SHEDFORM_VERSION', '1.7.4' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 

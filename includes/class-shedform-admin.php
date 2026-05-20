@@ -1410,7 +1410,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 
 			// サーバー保存済み添付ファイルを削除（個人情報の残留防止）
 			$file_paths = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-				$wpdb->prepare( "SELECT file_path FROM {$table_sub_files} WHERE submission_id = %d", $sub_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->prepare( "SELECT file_path FROM {$wpdb->prefix}shedform_submission_files WHERE submission_id = %d", $sub_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
 			foreach ( $file_paths as $path ) {
 				if ( is_string( $path ) && file_exists( $path ) ) {
