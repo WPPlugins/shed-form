@@ -520,6 +520,8 @@
 	font-size: 0.9em;
 	color: #555;
 	margin-bottom: 0.2em;
+	width: 100%;
+	white-space: normal;
 }
 
 .shedform-confirm-inline .shedform-row {
