@@ -146,15 +146,27 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			$errors = Shedform_Validator::validate( $form_id, $fields, $data );
 
-			// Turnstile 検証
+			// Turnstile 検証（同一リクエスト内での重複検証を防止）
 			if ( shedform_turnstile_enabled( $form_id ) ) {
+				static $verified_tokens = [];
 				$turnstile_token = sanitize_text_field( wp_unslash( $_POST['cf-turnstile-response'] ?? '' ) );
 
-				if ( empty( $turnstile_token ) || ! shedform_verify_turnstile( $turnstile_token, shedform_get_client_ip() ) ) {
+				if ( empty( $turnstile_token ) ) {
 					$turnstile_error = Shedform_Settings::get( $form_id, 'error_turnstile' )
 						?: esc_html__( 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。', 'shed-form' );
 					self::render_input( $form_id, $fields, array( 'general' => $turnstile_error ), $raw_data, $rows, $settings );
 					return;
+				}
+
+				$token_hash = hash( 'sha256', $turnstile_token );
+				if ( ! in_array( $token_hash, $verified_tokens, true ) ) {
+					if ( ! shedform_verify_turnstile( $turnstile_token, shedform_get_client_ip() ) ) {
+						$turnstile_error = Shedform_Settings::get( $form_id, 'error_turnstile' )
+							?: esc_html__( 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。', 'shed-form' );
+						self::render_input( $form_id, $fields, array( 'general' => $turnstile_error ), $raw_data, $rows, $settings );
+						return;
+					}
+					$verified_tokens[] = $token_hash;
 				}
 			}
 

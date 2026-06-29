@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.7.6
+Stable tag: 1.7.7
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.7.7 =
+* Fixed: Turnstile token is no longer sent to Cloudflare twice when the same form shortcode appears multiple times on a page (prevented timeout-or-duplicate verification failure).
 
 = 1.7.6 =
 * Fixed: Corrected the Shed Turnstile settings page link (was pointing to an invalid page slug).
