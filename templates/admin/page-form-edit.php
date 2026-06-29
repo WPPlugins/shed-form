@@ -773,7 +773,7 @@ $column_counts = array(
 						printf(
 							/* translators: %s: settings page link */
 							esc_html__( 'Turnstile を利用するには、先に %s でサイトキーとシークレットキーを設定してください。', 'shed-form' ),
-							'<a href="' . esc_url( admin_url( 'options-general.php?page=wst-settings' ) ) . '">' . esc_html__( 'Shed Turnstile 設定', 'shed-form' ) . '</a>'
+							'<a href="' . esc_url( admin_url( 'options-general.php?page=shedturn-settings' ) ) . '">' . esc_html__( 'Shed Turnstile 設定', 'shed-form' ) . '</a>'
 						);
 						?></p>
 					</div>

@@ -51,7 +51,7 @@ defined( 'ABSPATH' ) || exit;
 				<div class="notice notice-success inline" style="max-width: 800px;">
 					<p>
 						<?php esc_html_e( 'Shed Turnstile が有効です。Turnstile キーは設定済みです。', 'shed-form' ); ?>
-						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=wst-settings' ) ); ?>">
+						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=shedturn-settings' ) ); ?>">
 							<?php esc_html_e( 'Turnstile 設定を変更する', 'shed-form' ); ?>
 						</a>
 					</p>
@@ -60,7 +60,7 @@ defined( 'ABSPATH' ) || exit;
 				<div class="notice notice-warning inline" style="max-width: 800px;">
 					<p>
 						<?php esc_html_e( 'Shed Turnstile が有効ですが、キーが未設定です。', 'shed-form' ); ?>
-						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=wst-settings' ) ); ?>">
+						<a href="<?php echo esc_url( admin_url( 'options-general.php?page=shedturn-settings' ) ); ?>">
 							<?php esc_html_e( 'Turnstile 設定を行う', 'shed-form' ); ?>
 						</a>
 					</p>
