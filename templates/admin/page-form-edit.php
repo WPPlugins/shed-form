@@ -958,10 +958,29 @@ $column_counts = array(
 						<th><label for="shedform-score-repeat-ip"><?php esc_html_e( '同一IPの繰り返し', 'shed-form' ); ?></label></th>
 						<td>
 							<input type="number" id="shedform-score-repeat-ip" name="score_repeat_ip" value="<?php echo esc_attr( $settings['score_repeat_ip'] ?? '50' ); ?>" min="0" max="100" style="width:80px;">
-							<p class="description"><?php esc_html_e( '同一IPから1時間以内に5件以上の送信がある場合に加算するスコア', 'shed-form' ); ?></p>
+							<p class="description"><?php esc_html_e( '同一IPから1時間以内に規定回数以上の送信がある場合に加算するスコア（レートリミットが有効な場合は最大送信回数を基準にします）', 'shed-form' ); ?></p>
 						</td>
 					</tr>
 				</table>
+
+				<div style="background:#f6f7f7;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 16px;margin:12px 0 20px;max-width:700px;">
+					<strong><?php esc_html_e( '判定の仕組み', 'shed-form' ); ?></strong>
+					<p style="margin:8px 0 4px;"><?php esc_html_e( '各項目のスコアを合計し、閾値と比較してアクションを決定します。', 'shed-form' ); ?></p>
+					<table style="border-collapse:collapse;font-size:13px;width:100%;">
+						<tr style="background:#fff;">
+							<td style="padding:4px 10px;border:1px solid #dcdcde;font-weight:600;"><?php esc_html_e( 'スコア合計 ≥ ブロック閾値', 'shed-form' ); ?></td>
+							<td style="padding:4px 10px;border:1px solid #dcdcde;"><?php esc_html_e( '送信をブロック。送信者には完了画面を表示するが、データは保存されません。', 'shed-form' ); ?></td>
+						</tr>
+						<tr style="background:#fff;">
+							<td style="padding:4px 10px;border:1px solid #dcdcde;font-weight:600;"><?php esc_html_e( 'スコア合計 ≥ 保留閾値', 'shed-form' ); ?></td>
+							<td style="padding:4px 10px;border:1px solid #dcdcde;"><?php esc_html_e( '送信を保留。データは保存され、管理者にスパム疑い通知メールが届きます。送信者への自動返信は送られません。', 'shed-form' ); ?></td>
+						</tr>
+						<tr style="background:#fff;">
+							<td style="padding:4px 10px;border:1px solid #dcdcde;font-weight:600;"><?php esc_html_e( 'それ以外', 'shed-form' ); ?></td>
+							<td style="padding:4px 10px;border:1px solid #dcdcde;"><?php esc_html_e( '通常の送信として処理します。', 'shed-form' ); ?></td>
+						</tr>
+					</table>
+				</div>
 
 				<h3><?php esc_html_e( 'ブロックフレーズ', 'shed-form' ); ?></h3>
 				<?php

@@ -121,6 +121,7 @@
             addRowBtn.addEventListener('click', function () {
                 var formId = document.getElementById('shedform-form-id');
                 if (!formId) return;
+                addRowBtn.disabled = true;
                 var rowCount = document.querySelectorAll('.shedform-row-item').length;
                 shedform_admin_ajax('shedform_add_row', {
                     form_id: formId.value,
@@ -129,6 +130,8 @@
                 }, function (json) {
                     if (json.success) {
                         window.location.reload();
+                    } else {
+                        addRowBtn.disabled = false;
                     }
                 });
             });
@@ -521,11 +524,13 @@
         var saveBtn = document.getElementById('shedform-modal-save');
         if (saveBtn) {
             saveBtn.addEventListener('click', function () {
+                saveBtn.disabled = true;
                 var data = collectModalData();
                 shedform_admin_ajax('shedform_save_field', data, function (json) {
                     if (json.success) {
                         window.location.reload();
                     } else {
+                        saveBtn.disabled = false;
                         shedform_admin_show_notice(json.data || shedformAdmin.i18n.error, 'error');
                     }
                 });

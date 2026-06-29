@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.7.7
+ * Version:     1.7.11
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.7.7' );
+define( 'SHEDFORM_VERSION', '1.7.11' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -1203,7 +1203,12 @@ function shedform_calculate_spam_score( int $form_id, array $values ): array {
 					wp_date( 'Y-m-d H:i:s', time() - 3600 )
 				)
 			);
-			if ( $recent_count >= 5 ) {
+			// レートリミットが有効な場合はその回数をしきい値として使用する
+			$repeat_threshold = 5;
+			if ( Shedform_Settings::get( $form_id, 'rate_limit_enabled', '0' ) === '1' ) {
+				$repeat_threshold = max( 1, (int) Shedform_Settings::get( $form_id, 'rate_limit_count', '5' ) );
+			}
+			if ( $recent_count >= $repeat_threshold ) {
 				$score    += $score_repeat;
 				/* translators: %d: number of recent submissions from the same IP */
 				$reasons[] = sprintf( __( '同一IPから1時間以内に%d件の送信があります', 'shed-form' ), $recent_count );

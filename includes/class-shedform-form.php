@@ -45,9 +45,22 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				return $expiry_message;
 			}
 
+			// POST 処理中は同一フォームの2回目以降の呼び出しに1回目の出力を返す（ショートコード重複対策）
+			static $step_cache = [];
+			$step = sanitize_text_field( wp_unslash( $_POST['shedform_step'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified downstream
+			if ( ! empty( $step ) && isset( $step_cache[ $form_id ] ) ) {
+				return $step_cache[ $form_id ];
+			}
+
 			ob_start();
 			self::handle_request( $form_id, $fields, $rows, $settings );
-			return ob_get_clean();
+			$output = ob_get_clean();
+
+			if ( ! empty( $step ) ) {
+				$step_cache[ $form_id ] = $output;
+			}
+
+			return $output;
 		}
 
 		/**

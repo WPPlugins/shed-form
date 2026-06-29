@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.7.7
+Stable tag: 1.7.11
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,21 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.7.11 =
+* Fixed: Add row button and field save button in the admin form editor now prevent double-click duplicate submissions.
+
+= 1.7.10 =
+* Fixed: Spam score for repeated IP submissions now respects the rate limit count setting instead of a hardcoded threshold of 5.
+* Added: Explanation of spam scoring logic displayed below the spam score settings.
+* Fixed: Plugin Check warning for mail log clear query (phpcs:ignore annotation added).
+
+= 1.7.9 =
+* Fixed: Confirmation screen not displayed when the same form shortcode appears multiple times on a page.
+
+= 1.7.8 =
+* Fixed: Session error ("セッションが切れました") no longer occurs when the same form shortcode appears multiple times on a page.
+* Added: Clear all button on the mail log page to bulk-delete mail send history.
 
 = 1.7.7 =
 * Fixed: Turnstile token is no longer sent to Cloudflare twice when the same form shortcode appears multiple times on a page (prevented timeout-or-duplicate verification failure).

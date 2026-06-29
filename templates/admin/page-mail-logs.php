@@ -108,6 +108,11 @@ if ( isset( $_GET['action'] ) && 'view' === $_GET['action'] && isset( $_GET['id'
 
 // List view
 
+// Clear all logs
+if ( isset( $_GET['log-cleared'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag
+	echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'メール送信履歴をすべて削除しました。', 'shed-form' ) . '</p></div>';
+}
+
 // Filters
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter parameters, protected by current_user_can check in calling page
 $filter_mail_type = sanitize_text_field( wp_unslash( $_GET['mail_type'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -184,9 +189,19 @@ $base_url = admin_url( 'admin.php?page=shedform-mail-logs' );
 		<?php endif; ?>
 	</form>
 
-	<p class="description">
-		<?php /* translators: %d: total number of items */ ?>
-		<?php printf( esc_html__( '全 %d 件', 'shed-form' ), absint( $total_items ) ); ?>
+	<p class="description" style="display: flex; align-items: center; gap: 12px;">
+		<span>
+			<?php /* translators: %d: total number of items */ ?>
+			<?php printf( esc_html__( '全 %d 件', 'shed-form' ), absint( $total_items ) ); ?>
+		</span>
+		<?php if ( $total_items > 0 ) : ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display: inline;"
+			onsubmit="return confirm( <?php echo wp_json_encode( __( 'メール送信履歴をすべて削除しますか？この操作は元に戻せません。', 'shed-form' ) ); ?> );">
+			<?php wp_nonce_field( 'shedform_clear_mail_logs' ); ?>
+			<input type="hidden" name="action" value="shedform_clear_mail_logs">
+			<button type="submit" class="button"><?php esc_html_e( '全件削除', 'shed-form' ); ?></button>
+		</form>
+		<?php endif; ?>
 	</p>
 
 	<table class="wp-list-table widefat fixed striped">

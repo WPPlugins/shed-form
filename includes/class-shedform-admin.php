@@ -42,6 +42,9 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			// CSV export
 			add_action( 'admin_post_shedform_export_csv', array( self::class, 'handle_export_csv' ) );
 
+			// Mail log clear
+			add_action( 'admin_post_shedform_clear_mail_logs', array( self::class, 'handle_clear_mail_logs' ) );
+
 			// Nginx 環境での .htaccess 無効警告
 			add_action( 'admin_notices', array( self::class, 'notice_nginx_upload_warning' ) );
 		}
@@ -876,6 +879,23 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'created_by' => $user->display_name,
 				'created_at' => $now,
 			) );
+		}
+
+		/**
+		 * Mail log clear handler.
+		 */
+		public static function handle_clear_mail_logs(): void {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( esc_html__( '権限がありません。', 'shed-form' ) );
+			}
+			check_admin_referer( 'shedform_clear_mail_logs' );
+
+			global $wpdb;
+			$table = $wpdb->prefix . 'shedform_mail_logs';
+			$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is built from $wpdb->prefix, no user input
+
+			wp_safe_redirect( add_query_arg( 'log-cleared', '1', admin_url( 'admin.php?page=shedform-mail-logs' ) ) );
+			exit;
 		}
 
 		/**
