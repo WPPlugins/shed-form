@@ -376,6 +376,8 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 					$this->form_id
 				)
 			);
+			// DB直接更新でキャッシュが古くなるため無効化してから再取得
+			Shedform_Settings::invalidate( $this->form_id );
 			$next = (int) Shedform_Settings::get( $this->form_id, 'serial_current' );
 
 			$number_part = str_pad( (string) $next, $digits, '0', STR_PAD_LEFT );

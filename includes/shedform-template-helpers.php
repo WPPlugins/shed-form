@@ -76,14 +76,30 @@ function shedform_render_field_input( array $field, array $values, array $errors
 		$conditions_attr = ' data-shedform-conditions="' . esc_attr( wp_json_encode( $conditions ) ) . '"';
 	}
 
+	// バリデーション設定を属性用フラット形式に正規化（新形式配列 → char_type/max_length キーで参照可能に）
+	$validation_flat = [];
+	if ( is_array( $validation ) ) {
+		if ( isset( $validation[0] ) ) {
+			foreach ( $validation as $rule_def ) {
+				$r = $rule_def['rule'] ?? '';
+				$v = $rule_def['value'] ?? null;
+				if ( $r !== '' && $v !== null ) {
+					$validation_flat[ $r ] = $v;
+				}
+			}
+		} else {
+			$validation_flat = $validation;
+		}
+	}
+
 	// 郵便番号
 	$zipcode_targets = $extras['zipcode_targets'] ?? [];
 	$zipcode_attr    = '';
-	if ( ! empty( $zipcode_targets ) && ( $validation['char_type'] ?? '' ) === 'zipcode' ) {
+	if ( ! empty( $zipcode_targets ) && ( $validation_flat['char_type'] ?? '' ) === 'zipcode' ) {
 		$zipcode_attr = ' data-shedform-zipcode data-shedform-zipcode-targets="' . esc_attr( wp_json_encode( $zipcode_targets ) ) . '"';
 	}
 
-	$max_length = $validation['max_length'] ?? 0;
+	$max_length = $validation_flat['max_length'] ?? 0;
 	$max_attr   = $max_length > 0 ? ' maxlength="' . esc_attr( $max_length ) . '"' : '';
 
 	if ( $type === 'text' || $type === 'tel' || $type === 'number' || $type === 'date' ) :
@@ -138,15 +154,14 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			<?php endforeach; ?>
 		</select>
 	<?php elseif ( $type === 'radio' ) : ?>
-		<div class="shedform-radio-group">
-			<?php foreach ( $options as $i => $opt ) : ?>
+		<div class="shedform-radio-group"<?php echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>>
+			<?php foreach ( $options as $opt ) : ?>
 				<label class="shedform-radio-label">
 					<input
 						type="radio"
 						name="<?php echo esc_attr( $key ); ?>"
 						value="<?php echo esc_attr( $opt['value'] ); ?>"
 						<?php checked( $val, $opt['value'] ); ?>
-						<?php if ( $i === 0 ) echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
 						<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 					>
 					<?php echo esc_html( $opt['label'] ); ?>
@@ -202,18 +217,36 @@ function shedform_render_field_input( array $field, array $values, array $errors
 		$max_size  = (int) ( $file_extras['max_file_size'] ?? 5 );
 		$allowed   = $file_extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip';
 		$max_files = (int) ( $file_extras['max_files'] ?? 3 );
-		$multiple  = $max_files > 1 ? ' multiple' : '';
 		$exts      = array_map( fn( $e ) => '.' . ltrim( trim( $e ), '.' ), explode( ',', $allowed ) );
 		$accept    = implode( ',', $exts );
+		$disabled  = $is_hidden_default ? ' disabled' : '';
 		?>
-		<div class="shedform-file-field">
-			<input type="file" name="<?php echo esc_attr( $key ); ?>[]" class="shedform-file-input"
-				accept="<?php echo esc_attr( $accept ); ?>"
-				data-max-size="<?php echo esc_attr( $max_size ); ?>"
-				data-max-files="<?php echo esc_attr( $max_files ); ?>"
-				<?php echo $multiple; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal ' multiple' or '' ?>
-				<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
-			>
+		<div class="shedform-file-field"
+			data-max-size="<?php echo esc_attr( $max_size ); ?>"
+			data-max-files="<?php echo esc_attr( $max_files ); ?>"
+			data-field-key="<?php echo esc_attr( $key ); ?>"
+		>
+			<div class="shedform-file-slots">
+				<div class="shedform-file-slot">
+					<label class="shedform-file-select-label">
+						<input type="file" name="<?php echo esc_attr( $key ); ?>[]"
+							class="shedform-file-input"
+							accept="<?php echo esc_attr( $accept ); ?>"
+							<?php echo $disabled; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal ' disabled' or '' ?>
+						>
+						<span class="shedform-file-btn"><?php esc_html_e( 'ファイルを選択', 'shed-form' ); ?></span>
+					</label>
+					<span class="shedform-file-name"></span>
+					<button type="button" class="shedform-file-remove" style="display:none" aria-label="<?php esc_attr_e( 'このファイルを削除', 'shed-form' ); ?>">&#x2715;</button>
+				</div>
+			</div>
+			<?php if ( $max_files > 1 ) : ?>
+			<button type="button" class="shedform-file-add" style="display:none"
+				data-accept="<?php echo esc_attr( $accept ); ?>"
+				data-field-key="<?php echo esc_attr( $key ); ?>"
+				<?php echo $disabled; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal ' disabled' or '' ?>
+			>&#xFF0B; <?php esc_html_e( 'ファイルを追加', 'shed-form' ); ?></button>
+			<?php endif; ?>
 			<p class="shedform-file-hint"><?php
 				echo esc_html( sprintf(
 					/* translators: 1: max MB size, 2: allowed extensions, 3: max file count */
@@ -223,10 +256,9 @@ function shedform_render_field_input( array $field, array $values, array $errors
 					$max_files
 				) );
 			?></p>
-			<div class="shedform-file-preview"></div>
 		</div>
 	<?php elseif ( $type === 'checkbox' ) : ?>
-		<div class="shedform-checkbox-group">
+		<div class="shedform-checkbox-group"<?php echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>>
 			<?php
 			if ( is_array( $val ) ) {
 				$checked_values = $val;
@@ -235,14 +267,13 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			} else {
 				$checked_values = [];
 			}
-			foreach ( $options as $i => $opt ) : ?>
+			foreach ( $options as $opt ) : ?>
 				<label class="shedform-checkbox-label">
 					<input
 						type="checkbox"
 						name="<?php echo esc_attr( $key ); ?>[]"
 						value="<?php echo esc_attr( $opt['value'] ); ?>"
 						<?php checked( in_array( $opt['value'], $checked_values, true ) ); ?>
-						<?php if ( $i === 0 ) echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
 						<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 					>
 					<?php echo esc_html( $opt['label'] ); ?>

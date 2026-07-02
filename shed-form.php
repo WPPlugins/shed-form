@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.7.11
+ * Version:     1.7.21
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.7.11' );
+define( 'SHEDFORM_VERSION', '1.7.21' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -391,6 +391,9 @@ function shedform_register_assets(): void {
 		'ajax_url'          => admin_url( 'admin-ajax.php' ),
 		'nonce'             => wp_create_nonce( 'shedform_ajax' ),
 		'zipcode_not_found' => esc_html__( '住所が見つかりませんでした。', 'shed-form' ),
+		'expiry_message'    => esc_html__( 'このフォームの受付は終了しました。', 'shed-form' ),
+		'file_select'       => esc_html__( 'ファイルを選択', 'shed-form' ),
+		'file_remove_label' => esc_html__( 'このファイルを削除', 'shed-form' ),
 	] );
 }
 
@@ -1077,7 +1080,7 @@ function shedform_fetch_cloud_phrases(): array|false {
 	}
 
 	$response = wp_remote_get(
-		'https://wpshed.jp/wp-json/wpshed/v1/phrases',
+		apply_filters( 'shedform_phrases_api_url', 'https://wpshed.jp/wp-json/wpshed/v1/phrases' ),
 		array( 'timeout' => 10 )
 	);
 
@@ -1132,7 +1135,11 @@ function shedform_sanitize_cloud_phrases( array $phrases ): array {
  * @param array $values  field_key => 値
  * @return array ['score' => int, 'reasons' => array]
  */
-function shedform_calculate_spam_score( int $form_id, array $values ): array {
+function shedform_calculate_spam_score( int $form_id, array $values, array $fields = [] ): array {
+	if ( Shedform_Settings::get( $form_id, 'spam_enabled', '1' ) !== '1' ) {
+		return array( 'score' => 0, 'reasons' => array() );
+	}
+
 	$score   = 0;
 	$reasons = array();
 
@@ -1146,10 +1153,25 @@ function shedform_calculate_spam_score( int $form_id, array $values ): array {
 	}
 	$all_text = trim( $all_text );
 
+	// 日本語チェック: text/textarea フィールドのみ対象（email・tel 等は日本語が入らないため除外）
 	$score_no_jp = (int) Shedform_Settings::get( $form_id, 'score_no_japanese', '40' );
-	if ( $score_no_jp > 0 && shedform_has_no_japanese( $all_text ) ) {
-		$score    += $score_no_jp;
-		$reasons[] = __( '日本語が含まれていません', 'shed-form' );
+	if ( $score_no_jp > 0 ) {
+		if ( ! empty( $fields ) ) {
+			$jp_text = '';
+			foreach ( $fields as $field ) {
+				if ( ! in_array( $field['field_type'], array( 'text', 'textarea' ), true ) ) {
+					continue;
+				}
+				$val      = $values[ $field['field_key'] ] ?? '';
+				$jp_text .= ( is_array( $val ) ? implode( ' ', $val ) : $val ) . ' ';
+			}
+		} else {
+			$jp_text = $all_text;
+		}
+		if ( shedform_has_no_japanese( trim( $jp_text ) ) ) {
+			$score    += $score_no_jp;
+			$reasons[] = __( '日本語が含まれていません', 'shed-form' );
+		}
 	}
 
 	$hits = shedform_check_blocked_phrases( $form_id, $all_text );
@@ -1189,8 +1211,9 @@ function shedform_calculate_spam_score( int $form_id, array $values ): array {
 		}
 	}
 
+	// 同一IP繰り返しチェック: レート制限が有効なときのみ実行
 	$score_repeat = (int) Shedform_Settings::get( $form_id, 'score_repeat_ip', '50' );
-	if ( $score_repeat > 0 ) {
+	if ( $score_repeat > 0 && Shedform_Settings::get( $form_id, 'rate_limit_enabled', '0' ) === '1' ) {
 		$ip = shedform_get_client_ip();
 		if ( ! empty( $ip ) ) {
 			global $wpdb;
@@ -1203,11 +1226,7 @@ function shedform_calculate_spam_score( int $form_id, array $values ): array {
 					wp_date( 'Y-m-d H:i:s', time() - 3600 )
 				)
 			);
-			// レートリミットが有効な場合はその回数をしきい値として使用する
-			$repeat_threshold = 5;
-			if ( Shedform_Settings::get( $form_id, 'rate_limit_enabled', '0' ) === '1' ) {
-				$repeat_threshold = max( 1, (int) Shedform_Settings::get( $form_id, 'rate_limit_count', '5' ) );
-			}
+			$repeat_threshold = max( 1, (int) Shedform_Settings::get( $form_id, 'rate_limit_count', '5' ) );
 			if ( $recent_count >= $repeat_threshold ) {
 				$score    += $score_repeat;
 				/* translators: %d: number of recent submissions from the same IP */

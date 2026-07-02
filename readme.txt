@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.7.11
+Stable tag: 1.7.21
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,43 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.7.21 =
+* Fixed: Hardcoded Japanese strings in JS file slot UI now use i18n via wp_localize_script.
+* Fixed: Expiry message fallback now uses translatable string via shedformData.
+* Fixed: NG phrases API URL can now be overridden via shedform_phrases_api_url filter.
+
+= 1.7.20 =
+* Fixed: File remove button now displays as a compact red circle instead of a stretched oval.
+
+= 1.7.19 =
+* Improved: File upload UI redesigned to per-slot style. Each file gets its own input with an individual remove button. An "Add file" button appears when under the limit, allowing files to be added or removed one at a time.
+
+= 1.7.18 =
+* Added: Serial number counter can now be reset or set to an arbitrary starting value from the form settings screen. The display now shows "next number to be issued" starting from 1.
+
+= 1.7.17 =
+* Fixed: Serial number cache is now invalidated after atomic DB update to prevent stale values and duplicate numbers.
+* Fixed: Conditional logic for radio/checkbox fields now works for all options (not just the first).
+* Fixed: Zipcode auto-fill and maxlength attributes now work with the new validation format.
+* Fixed: Admin spam test panel escapes NG phrases to prevent XSS.
+* Fixed: Required file fields are now validated server-side.
+* Fixed: File upload rejection (wrong type/size) now shows an error instead of silently discarding the file.
+* Fixed: Rate limit counter is now incremented only after successful session validation.
+
+= 1.7.16 =
+* Fixed: Email confirmation validation now uses case-insensitive comparison to prevent false mismatch errors when the confirm field is a text type.
+* Fixed: Required validation is no longer bypassed when a text/email/number/select/date field key is absent from the POST request.
+
+= 1.7.14 =
+* Added: "スパム判定を無効にする" option in security settings to skip all spam scoring (useful for email-only registration forms).
+
+= 1.7.13 =
+* Fixed: Spam score "no Japanese" check now targets only text/textarea fields; email-only forms are no longer incorrectly flagged.
+* Fixed: Repeat IP spam score is now skipped when rate limiting is disabled, preventing false spam detection during testing.
+
+= 1.7.12 =
+* Fixed: Email confirmation validation rule now saves correctly when a target field key is entered in the admin form editor.
 
 = 1.7.11 =
 * Fixed: Add row button and field save button in the admin form editor now prevent double-click duplicate submissions.

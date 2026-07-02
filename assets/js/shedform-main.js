@@ -32,7 +32,9 @@
 			var endDate = new Date(end);
 			var now = new Date();
 			if (now > endDate) {
-				var msg = wrap.getAttribute('data-shedform-expiry-msg') || 'このフォームの受付は終了しました。';
+				var msg = wrap.getAttribute('data-shedform-expiry-msg')
+					|| (typeof shedformData !== 'undefined' && shedformData.expiry_message)
+					|| 'このフォームの受付は終了しました。';
 				var div = document.createElement('div');
 				div.className = 'shedform-expiry-message';
 				div.innerHTML = msg;
@@ -137,55 +139,106 @@
 
 	// ファイル添付バリデーション
 	function shedform_init_file_validation() {
-		document.querySelectorAll('.shedform-file-input').forEach(function (input) {
-			input.addEventListener('change', function () {
-				var maxSize = parseInt(input.dataset.maxSize, 10) || 5;
-				var maxFiles = parseInt(input.dataset.maxFiles, 10) || 3;
-				var accept = (input.getAttribute('accept') || '').split(',').map(function (e) {
+		document.querySelectorAll('.shedform-file-field').forEach(function (field) {
+			var maxSize  = parseInt(field.dataset.maxSize, 10) || 5;
+			var maxFiles = parseInt(field.dataset.maxFiles, 10) || 1;
+
+			function getAccept(input) {
+				return (input.getAttribute('accept') || '').split(',').map(function (e) {
 					return e.trim().toLowerCase().replace(/^\./, '');
-				});
-				var preview = input.closest('.shedform-file-field').querySelector('.shedform-file-preview');
-				if (preview) preview.innerHTML = '';
+				}).filter(Boolean);
+			}
 
-				var files = input.files;
-				if (!files || files.length === 0) return;
+			function filledSlots() {
+				return field.querySelectorAll('.shedform-file-slot input[type="file"]').length;
+			}
 
-				if (files.length > maxFiles) {
-					alert(maxFiles + 'ファイルまで選択できます。');
-					input.value = '';
-					return;
-				}
+			function updateAddBtn() {
+				var btn = field.querySelector('.shedform-file-add');
+				if (!btn) return;
+				btn.style.display = filledSlots() < maxFiles ? '' : 'none';
+			}
 
-				var hasError = false;
-				for (var i = 0; i < files.length; i++) {
-					var file = files[i];
-					var ext = file.name.split('.').pop().toLowerCase();
+			function bindSlot(slot) {
+				var input  = slot.querySelector('input[type="file"]');
+				var nameEl = slot.querySelector('.shedform-file-name');
+				var removeBtn = slot.querySelector('.shedform-file-remove');
 
-					if (accept.length > 0 && accept[0] !== '' && accept.indexOf(ext) === -1) {
-						alert('「' + file.name + '」は許可されていないファイル形式です。');
-						hasError = true;
-						break;
+				input.addEventListener('change', function () {
+					var file = input.files[0];
+					if (!file) {
+						nameEl.textContent = '';
+						removeBtn.style.display = 'none';
+						updateAddBtn();
+						return;
 					}
 
+					var accept = getAccept(input);
+					var ext = file.name.split('.').pop().toLowerCase();
+					if (accept.length > 0 && accept.indexOf(ext) === -1) {
+						alert('「' + file.name + '」は許可されていないファイル形式です。');
+						input.value = '';
+						nameEl.textContent = '';
+						removeBtn.style.display = 'none';
+						return;
+					}
 					if (file.size > maxSize * 1024 * 1024) {
 						alert('「' + file.name + '」はファイルサイズが' + maxSize + 'MBを超えています。');
-						hasError = true;
-						break;
+						input.value = '';
+						nameEl.textContent = '';
+						removeBtn.style.display = 'none';
+						return;
 					}
 
-					if (preview) {
-						var span = document.createElement('span');
-						span.className = 'shedform-file-name';
-						span.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + 'MB)';
-						preview.appendChild(span);
-					}
-				}
+					nameEl.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + 'MB)';
+					removeBtn.style.display = '';
+					updateAddBtn();
+				});
 
-				if (hasError) {
-					input.value = '';
-					if (preview) preview.innerHTML = '';
-				}
-			});
+				removeBtn.addEventListener('click', function () {
+					var slots = field.querySelectorAll('.shedform-file-slot');
+					if (slots.length > 1) {
+						slot.parentNode.removeChild(slot);
+					} else {
+						input.value = '';
+						nameEl.textContent = '';
+						removeBtn.style.display = 'none';
+					}
+					updateAddBtn();
+				});
+			}
+
+			// 最初のスロットを初期化
+			field.querySelectorAll('.shedform-file-slot').forEach(bindSlot);
+
+			// 「＋ ファイルを追加」ボタン
+			var addBtn = field.querySelector('.shedform-file-add');
+			if (addBtn) {
+				addBtn.addEventListener('click', function () {
+					if (filledSlots() >= maxFiles) return;
+
+					var slotsContainer = field.querySelector('.shedform-file-slots');
+					var newSlot = document.createElement('div');
+					newSlot.className = 'shedform-file-slot';
+
+					var fieldKey   = field.dataset.fieldKey || '';
+					var accept     = addBtn.dataset.accept || '';
+					var lblSelect  = (typeof shedformData !== 'undefined' && shedformData.file_select) ? shedformData.file_select : 'ファイルを選択';
+					var lblRemove  = (typeof shedformData !== 'undefined' && shedformData.file_remove_label) ? shedformData.file_remove_label : 'このファイルを削除';
+					newSlot.innerHTML =
+						'<label class="shedform-file-select-label">'
+						+ '<input type="file" name="' + fieldKey + '[]" class="shedform-file-input" accept="' + accept + '">'
+						+ '<span class="shedform-file-btn">' + lblSelect + '</span>'
+						+ '</label>'
+						+ '<span class="shedform-file-name"></span>'
+						+ '<button type="button" class="shedform-file-remove" style="display:none" aria-label="' + lblRemove + '">&#x2715;</button>';
+
+					slotsContainer.appendChild(newSlot);
+					bindSlot(newSlot);
+					updateAddBtn();
+				});
+				updateAddBtn();
+			}
 		});
 	}
 
@@ -199,9 +252,26 @@
 				return;
 			}
 
+			// radio/checkbox は wrapper div に付与されるため子 input を使う
+			var isGroup = trigger.tagName === 'DIV';
+			var childInputs = isGroup
+				? Array.from(trigger.querySelectorAll('input[type="radio"], input[type="checkbox"]'))
+				: null;
+
 			var handler = function () {
 				var selected;
-				if (trigger.type === 'checkbox') {
+				if (isGroup && childInputs && childInputs.length > 0) {
+					var inputName = childInputs[0].name;
+					var inputType = childInputs[0].type;
+					if (inputType === 'checkbox') {
+						selected = Array.from(
+							document.querySelectorAll('[name="' + inputName + '"]:checked')
+						).map(function (el) { return el.value; });
+					} else {
+						var checkedRadio = document.querySelector('[name="' + inputName + '"]:checked');
+						selected = checkedRadio ? [checkedRadio.value] : [];
+					}
+				} else if (trigger.type === 'checkbox') {
 					selected = Array.from(
 						document.querySelectorAll('[name="' + trigger.name + '"]:checked')
 					).map(function (el) { return el.value; });
@@ -227,7 +297,13 @@
 				});
 			};
 
-			trigger.addEventListener('change', handler);
+			if (isGroup && childInputs) {
+				childInputs.forEach(function (input) {
+					input.addEventListener('change', handler);
+				});
+			} else {
+				trigger.addEventListener('change', handler);
+			}
 			handler();
 		});
 	}

@@ -4,6 +4,14 @@
 (function () {
     'use strict';
 
+    function shedformEscHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     var shedform_preview_debounced;
     var shedform_preserved_conditions = null;
 
@@ -1240,6 +1248,9 @@
             var serialDigits = document.getElementById('shedform-serial-digits');
             if (serialDigits) data.settings.serial_digits = serialDigits.value;
 
+            var serialNext = document.getElementById('shedform-serial-next');
+            if (serialNext) data.settings.serial_next = serialNext.value;
+
             // Button labels
             var btnKeys = ['btn_confirm', 'btn_submit', 'btn_back'];
             btnKeys.forEach(function (key) {
@@ -1270,6 +1281,10 @@
                 var el = document.querySelector('[name="' + key + '"]');
                 if (el) data.settings[key] = el.value;
             });
+
+            // Security: Spam enabled toggle
+            var spamEnabled = document.getElementById('shedform-spam-enabled');
+            if (spamEnabled) data.settings.spam_enabled = spamEnabled.checked ? '1' : '0';
 
             // Security: Rate limiting
             var rateLimitEnabled = document.getElementById('shedform-rate-limit-enabled');
@@ -2434,7 +2449,7 @@
 
             data.hits.forEach( function( hit ) {
                 html += '<tr>'
-                    + '<td><code>' + hit.phrase + '</code></td>'
+                    + '<td><code>' + shedformEscHtml( hit.phrase ) + '</code></td>'
                     + '<td style="text-align:center;font-weight:700;color:#c0392b">+' + hit.score + '</td>'
                     + '<td style="text-align:center">' + ( sectionLabels[hit.section] || hit.section ) + '</td>'
                     + '<td style="text-align:center">' + ( typeLabels[hit.type] || hit.type ) + '</td>'

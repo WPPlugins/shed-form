@@ -61,8 +61,16 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 					continue;
 				}
 
-				// fileフィールドはバリデーションしない（アップロード処理で検証済み）
+				// fileフィールドは required のみサーバー側で検証（MIME・サイズはアップロード処理で実施済み）
 				if ( $field['field_type'] === 'file' ) {
+					if ( ! empty( $field['required'] ) ) {
+						$has_file = ! empty( $_FILES[ $key ]['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified upstream in step_confirm
+						if ( ! $has_file ) {
+							$errors[ $key ] = shedform_resolve_error_message( $form_id, $field, 'required', [
+								'label' => $field['label'] ?? '',
+							] );
+						}
+					}
 					continue;
 				}
 
@@ -288,7 +296,7 @@ if ( ! function_exists( 'shedform_apply_rule' ) ) {
 
 			case 'email_confirm':
 				$confirm_val = $all_values[ $param ] ?? '';
-				if ( (string) $value !== (string) $confirm_val ) {
+				if ( strtolower( (string) $value ) !== strtolower( (string) $confirm_val ) ) {
 					return 'error';
 				}
 				break;

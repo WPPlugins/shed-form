@@ -743,10 +743,12 @@ $column_counts = array(
 						<td><input type="number" id="shedform-serial-digits" name="serial_digits" value="<?php echo esc_attr( $settings['serial_digits'] ?? '' ); ?>" min="1" max="10" style="width:80px;"></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( '現在の受付番号', 'shed-form' ); ?></th>
+						<th><label for="shedform-serial-next"><?php esc_html_e( '次の受付番号', 'shed-form' ); ?></label></th>
 						<td>
-							<strong><?php echo esc_html( $settings['serial_current'] ?? '0' ); ?></strong>
-							<p class="description"><?php esc_html_e( '次回送信時にこの番号の次の番号が採番されます。', 'shed-form' ); ?></p>
+							<input type="number" id="shedform-serial-next" name="serial_next"
+								value="<?php echo esc_attr( (int) ( $settings['serial_current'] ?? '0' ) + 1 ); ?>"
+								min="1" style="width:120px;">
+							<p class="description"><?php esc_html_e( '次回送信時に採番される番号（1以上）。変更すると以降の番号が変わります。', 'shed-form' ); ?></p>
 						</td>
 					</tr>
 				</table>
@@ -920,6 +922,16 @@ $column_counts = array(
 
 				<h3><?php esc_html_e( 'スパム判定スコア', 'shed-form' ); ?></h3>
 				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'スパム判定', 'shed-form' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" id="shedform-spam-enabled" name="spam_enabled" value="1" <?php checked( $settings['spam_enabled'] ?? '1', '1' ); ?>>
+								<?php esc_html_e( '有効にする', 'shed-form' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( '無効にするとスパムスコアの計算をスキップして全件メール送信します。メールアドレス登録フォームなど日本語入力のないフォームに適しています。', 'shed-form' ); ?></p>
+						</td>
+					</tr>
 					<tr>
 						<th><label for="shedform-spam-threshold-hold"><?php esc_html_e( '保留スコア閾値', 'shed-form' ); ?></label></th>
 						<td>

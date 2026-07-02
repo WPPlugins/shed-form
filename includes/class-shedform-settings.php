@@ -195,6 +195,7 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'btn_confirm'            => '確認画面へ',
 				'btn_submit'             => '送信する',
 				'btn_back'               => '戻る',
+				'spam_enabled'           => '1',
 				'rate_limit_enabled'     => '0',
 				'rate_limit_count'       => '5',
 				'rate_limit_window'      => '3600',

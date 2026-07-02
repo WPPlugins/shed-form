@@ -378,7 +378,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				if ( null === $validation_dec || ! is_array( $validation_dec ) ) {
 					wp_send_json_error( __( 'validation の JSON が不正です。', 'shed-form' ) );
 				}
-				$allowed_v_keys   = array( 'rule', 'param', 'message' );
+				// 'value' は JS/デモビルダーが使うキー名。validator も $rule_def['value'] で参照する。
+				$allowed_v_keys   = array( 'rule', 'value', 'message' );
 				$validation_clean = array();
 				foreach ( $validation_dec as $v_item ) {
 					if ( ! is_array( $v_item ) ) {
@@ -396,16 +397,16 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					if ( isset( $v_item['message'] ) ) {
 						$clean_item['message'] = sanitize_text_field( (string) $v_item['message'] );
 					}
-					if ( array_key_exists( 'param', $v_item ) ) {
+					if ( array_key_exists( 'value', $v_item ) ) {
 						$rule = $clean_item['rule'] ?? '';
 						if ( 'pattern' === $rule ) {
 							// 正規表現値: sanitize_text_field は < > を除去するため使用不可。検証のみ行う
-							if ( ! shedform_validate_regex_phrase( (string) $v_item['param'] ) ) {
+							if ( ! shedform_validate_regex_phrase( (string) $v_item['value'] ) ) {
 								wp_send_json_error( __( '正規表現パターンが不正です。', 'shed-form' ) );
 							}
-							$clean_item['param'] = (string) $v_item['param'];
+							$clean_item['value'] = (string) $v_item['value'];
 						} else {
-							$clean_item['param'] = sanitize_text_field( (string) $v_item['param'] );
+							$clean_item['value'] = sanitize_text_field( (string) $v_item['value'] );
 						}
 					}
 					$validation_clean[] = $clean_item;
@@ -543,6 +544,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'required_badge', 'optional_badge', 'required_text', 'optional_text',
 				'btn_confirm', 'btn_submit', 'btn_back',
 				'turnstile_enabled', 'turnstile_position', 'turnstile_theme', 'turnstile_size',
+				'spam_enabled',
 				'rate_limit_enabled', 'rate_limit_count', 'rate_limit_window',
 				'spam_threshold_block', 'spam_threshold_hold',
 				'score_no_japanese', 'score_blocked_phrase', 'score_many_urls', 'score_repeat_ip',
@@ -551,6 +553,12 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				if ( isset( $settings[ $key ] ) ) {
 					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $settings[ $key ] ) );
 				}
+			}
+
+			// 受付番号スタート位置（UI は「次の受付番号 N」で受け取り、内部は「発番済み N-1」で保存）
+			if ( isset( $settings['serial_next'] ) ) {
+				$serial_next = max( 1, absint( $settings['serial_next'] ) );
+				Shedform_Settings::set( $form_id, 'serial_current', (string) ( $serial_next - 1 ) );
 			}
 
 			// Error message settings.

@@ -184,7 +184,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			}
 
 			// スパムスコア判定
-			$spam_result = shedform_calculate_spam_score( $form_id, $data );
+			$spam_result = shedform_calculate_spam_score( $form_id, $data, $fields );
 			$spam_action = shedform_get_spam_action( $form_id, $spam_result['score'] );
 
 			// ハニーポットが埋まっていた場合はスパムスコアに関係なく強制ブロック
@@ -202,6 +202,25 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			// ファイルアップロード処理
 			$uploaded_files = shedform_handle_file_uploads( $fields );
+
+			// ファイルが送信されたが全て拒否されたフィールドのエラー検出
+			$file_upload_errors = [];
+			foreach ( $fields as $_field ) {
+				if ( 'file' !== $_field['field_type'] ) {
+					continue;
+				}
+				$_fkey     = $_field['field_key'];
+				$submitted = ! empty( $_FILES[ $_fkey ]['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified upstream
+				if ( $submitted && empty( $uploaded_files[ $_fkey ] ) ) {
+					$file_upload_errors[ $_fkey ] = __( 'ファイルが拒否されました。ファイルの形式またはサイズを確認してください。', 'shed-form' );
+				}
+			}
+			if ( ! empty( $file_upload_errors ) ) {
+				shedform_cleanup_uploaded_files( $uploaded_files, $fields );
+				self::render_input( $form_id, $fields, $file_upload_errors, $raw_data, $rows, $settings );
+				return;
+			}
+
 			foreach ( $uploaded_files as $file_key => $file_info ) {
 				$data[ $file_key ] = $file_info;
 			}
@@ -234,7 +253,6 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				self::render_input( $form_id, $fields, [ 'general' => $rate_msg ], [], $rows, $settings );
 				return;
 			}
-			shedform_increment_rate_count( $form_id );
 
 			$token  = sanitize_text_field( wp_unslash( $_POST['shedform_token'] ?? '' ) );
 			$values = Shedform_Session::get( $token );
@@ -259,6 +277,9 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				return;
 			}
 			unset( $values['_shedform_form_id'] );
+
+			// セッション検証を通過したリクエストのみカウント
+			shedform_increment_rate_count( $form_id );
 
 			// スパム情報を取得して削除
 			$spam_score   = (int) ( $values['_shedform_spam_score'] ?? 0 );
@@ -497,6 +518,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				}
 
 				if ( ! array_key_exists( $key, $_POST ) ) {
+					$data[ $key ] = '';
 					continue;
 				}
 
