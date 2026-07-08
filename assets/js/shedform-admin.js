@@ -69,6 +69,7 @@
         shedform_admin_init_mail_toggles();
         shedform_admin_init_expiry_toggle();
         shedform_admin_init_unsaved_warning();
+        shedform_admin_init_ajax_test();
     });
 
     /* -------------------------------------------------------
@@ -2550,6 +2551,62 @@
                 e.preventDefault();
                 e.returnValue = '';
             }
+        });
+    }
+
+    /* -------------------------------------------------------
+     * AJAX 接続テスト
+     * ------------------------------------------------------- */
+    function shedform_admin_init_ajax_test() {
+        var btn    = document.getElementById('shedform-ajax-test-btn');
+        var result = document.getElementById('shedform-ajax-test-result');
+        if (!btn || !result) return;
+
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            result.textContent = shedformAdmin.i18n.ajax_test_checking;
+            result.style.color = '#666';
+
+            var controller = new AbortController();
+            var timer = setTimeout(function () { controller.abort(); }, 8000);
+
+            var params = new URLSearchParams();
+            params.append('action', 'shedform_connectivity_test');
+            params.append('nonce', shedformAdmin.nonce);
+
+            fetch(shedformAdmin.ajax_url, {
+                method: 'POST',
+                body: params,
+                signal: controller.signal,
+            })
+            .then(function (res) {
+                clearTimeout(timer);
+                if (!res.ok) {
+                    var msg = shedformAdmin.i18n.ajax_test_blocked.replace('{status}', res.status);
+                    throw new Error(msg);
+                }
+                return res.json();
+            })
+            .then(function (json) {
+                btn.disabled = false;
+                if (json && json.success) {
+                    result.textContent = shedformAdmin.i18n.ajax_test_ok;
+                    result.style.color = '#008a00';
+                } else {
+                    result.textContent = shedformAdmin.i18n.error;
+                    result.style.color = '#d63638';
+                }
+            })
+            .catch(function (e) {
+                clearTimeout(timer);
+                btn.disabled = false;
+                if (e.name === 'AbortError') {
+                    result.textContent = shedformAdmin.i18n.ajax_test_timeout;
+                } else {
+                    result.textContent = e.message || shedformAdmin.i18n.ajax_test_error;
+                }
+                result.style.color = '#d63638';
+            });
         });
     }
 

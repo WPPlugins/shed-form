@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.7.21
+Stable tag: 1.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,18 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.8.0 =
+* Fixed: DL layout and table layout now display correctly on mobile — padding overflow caused right-edge clipping; resolved by adding box-sizing: border-box and display: block !important to mobile media query.
+* Fixed: DL layout mobile right-edge clipping further resolved — added overflow:hidden and max-width:100% to row, row-inner, dt, and dd elements; added overflow-x:hidden to preview body.
+* Fixed: Preview pane right-edge clipping caused by vertical scrollbar — scrollbar-gutter: stable now reserves scrollbar space permanently so iframe width does not change when scrollbar appears.
+* Changed: AJAX connectivity test button and usage guide moved from per-form basic settings to the global Settings page.
+
+= 1.7.23 =
+* Added: AJAX connectivity test button on the form edit page to diagnose admin-ajax.php access issues.
+
+= 1.7.22 =
+* Fixed: Sender email address field and Reply-To fields now correctly preserve template variables (e.g. {domain}, {shedform_email}) when saving mail settings.
 
 = 1.7.21 =
 * Fixed: Hardcoded Japanese strings in JS file slot UI now use i18n via wp_localize_script.

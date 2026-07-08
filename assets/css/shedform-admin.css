@@ -450,6 +450,7 @@
     padding: 8px;
     background: #f0f0f1;
     overflow: auto;
+    scrollbar-gutter: stable;
 }
 
 #shedform-preview-frame {

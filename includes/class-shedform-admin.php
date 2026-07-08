@@ -38,6 +38,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			add_action( 'wp_ajax_shedform_get_default_phrases', array( self::class, 'ajax_get_default_phrases' ) );
 			add_action( 'wp_ajax_shedform_download_file', array( self::class, 'ajax_download_file' ) );
 			add_action( 'wp_ajax_shedform_fetch_cloud_phrases', array( self::class, 'ajax_fetch_cloud_phrases' ) );
+			add_action( 'wp_ajax_shedform_connectivity_test', array( self::class, 'ajax_connectivity_test' ) );
 
 			// CSV export
 			add_action( 'admin_post_shedform_export_csv', array( self::class, 'handle_export_csv' ) );
@@ -184,6 +185,11 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					'saved'                => __( '保存しました。', 'shed-form' ),
 					'error'                => __( 'エラーが発生しました。', 'shed-form' ),
 					'confirm_resend'       => __( 'このメールを再送信しますか？', 'shed-form' ),
+					'ajax_test_checking'   => __( '確認中...', 'shed-form' ),
+					'ajax_test_ok'         => __( '✅ AJAX 通信 OK', 'shed-form' ),
+					'ajax_test_timeout'    => __( '❌ タイムアウト（admin-ajax.php に到達できません）', 'shed-form' ),
+					'ajax_test_blocked'    => __( '❌ HTTP {status}（admin-ajax.php がブロックされています）', 'shed-form' ),
+					'ajax_test_error'      => __( '❌ 通信エラー（admin-ajax.php がブロックされている可能性があります）', 'shed-form' ),
 				),
 			) );
 
@@ -639,19 +645,23 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$form_id = absint( $_POST['form_id'] ?? 0 );
 			$mail    = wp_unslash( $_POST['mail'] ?? array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- array values sanitized per-key in the loops below
 
-			// Email address fields (sanitize_email).
-			$email_keys = array( 'admin_email_to', 'admin_email_from_email' );
-			foreach ( $email_keys as $key ) {
-				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_email( $mail[ $key ] ) );
-				}
+			// 送信先 To: 実メールアドレスのみ想定（sanitize_email）
+			if ( isset( $mail['admin_email_to'] ) ) {
+				Shedform_Settings::set( $form_id, 'admin_email_to', sanitize_email( $mail['admin_email_to'] ) );
 			}
 
-			// Reply-To fields (sanitize_email).
+			// 差出人メールアドレス: {domain} などのテンプレート変数を許容するため sanitize_text_field
+			// 実際のメール検証・sanitize_email は送信時（get_from_header）で実施している
+			if ( isset( $mail['admin_email_from_email'] ) ) {
+				Shedform_Settings::set( $form_id, 'admin_email_from_email', sanitize_text_field( $mail['admin_email_from_email'] ) );
+			}
+
+			// Reply-To: {shedform_email} 等のテンプレート変数を許容するため sanitize_text_field
+			// 実際の is_email() 検証は送信時（send_admin_notification / send_auto_reply）で実施している
 			$reply_to_keys = array( 'admin_email_reply_to', 'reply_email_reply_to' );
 			foreach ( $reply_to_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
-					Shedform_Settings::set( $form_id, $key, sanitize_email( $mail[ $key ] ) );
+					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $mail[ $key ] ) );
 				}
 			}
 
@@ -1556,6 +1566,17 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'version' => get_option( 'shedform_phrases_cache_version', '' ),
 				'count'   => count( $phrases ),
 			) );
+		}
+
+		/**
+		 * AJAX 接続テスト。ブラウザから admin-ajax.php に到達できるか確認する。
+		 */
+		public static function ajax_connectivity_test(): void {
+			check_ajax_referer( 'shedform_admin_nonce', 'nonce' );
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( null, 403 );
+			}
+			wp_send_json_success();
 		}
 	}
 }

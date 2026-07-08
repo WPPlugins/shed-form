@@ -86,4 +86,69 @@ defined( 'ABSPATH' ) || exit;
 
 		<?php submit_button(); ?>
 	</form>
+
+	<hr>
+
+	<h2><?php esc_html_e( 'AJAX 接続テスト', 'shed-form' ); ?></h2>
+
+	<p class="description" style="max-width:800px; margin-bottom:12px;">
+		<?php esc_html_e( 'フォーム送信・確認画面遷移が動作しない場合に、WordPress の AJAX 通信（admin-ajax.php）が正常に到達できるかを確認するためのツールです。', 'shed-form' ); ?>
+	</p>
+
+	<p style="margin-bottom:16px;">
+		<button type="button" class="button" id="shedform-ajax-test-btn">
+			<?php esc_html_e( 'AJAX 接続テスト', 'shed-form' ); ?>
+		</button>
+		<span id="shedform-ajax-test-result" style="margin-left:8px; font-size:13px;"></span>
+	</p>
+
+	<table class="widefat" style="max-width:800px;">
+		<thead>
+			<tr>
+				<th><?php esc_html_e( '結果', 'shed-form' ); ?></th>
+				<th><?php esc_html_e( '意味', 'shed-form' ); ?></th>
+				<th><?php esc_html_e( '確認箇所', 'shed-form' ); ?></th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td><strong style="color:#008a00;">✅ AJAX 通信 OK</strong></td>
+				<td><?php esc_html_e( '正常に通信できています。', 'shed-form' ); ?></td>
+				<td><?php esc_html_e( '対応不要。', 'shed-form' ); ?></td>
+			</tr>
+			<tr>
+				<td><strong style="color:#d63638;">❌ タイムアウト</strong></td>
+				<td><?php esc_html_e( '8 秒以内に admin-ajax.php から応答がありませんでした。サーバーへのリクエストは届いているが処理に時間がかかりすぎている状態です。', 'shed-form' ); ?></td>
+				<td>
+					<ul style="margin:0; list-style:disc; padding-left:1.5em;">
+						<li><?php esc_html_e( 'WAF（Web アプリケーションファイアウォール）が admin-ajax.php へのアクセスを遅延・制限していないか確認してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( 'セキュリティプラグイン（Wordfence・SiteGuard など）が AJAX リクエストをブロックしていないか確認してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( 'サーバーの PHP 処理時間制限（max_execution_time）が極端に短く設定されていないか確認してください。', 'shed-form' ); ?></li>
+					</ul>
+				</td>
+			</tr>
+			<tr>
+				<td><strong style="color:#d63638;">❌ HTTP 403 / 404 / 503 などのエラー</strong></td>
+				<td><?php esc_html_e( 'admin-ajax.php へのリクエストがサーバーまたはセキュリティ設定によって拒否されています。', 'shed-form' ); ?></td>
+				<td>
+					<ul style="margin:0; list-style:disc; padding-left:1.5em;">
+						<li><?php esc_html_e( '403 の場合: .htaccess またはサーバーの WAF・IP 制限が admin-ajax.php へのアクセスをブロックしています。ホスティング会社のセキュリティ設定を確認してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( '404 の場合: WordPress のパーマリンク設定をリセット（設定 → パーマリンク → 変更を保存）してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( '503 の場合: サーバーが高負荷またはメンテナンス中です。時間をおいて再試行してください。', 'shed-form' ); ?></li>
+					</ul>
+				</td>
+			</tr>
+			<tr>
+				<td><strong style="color:#d63638;">❌ 通信エラー</strong></td>
+				<td><?php esc_html_e( 'ブラウザから admin-ajax.php に対してリクエスト自体が送れなかった状態です。', 'shed-form' ); ?></td>
+				<td>
+					<ul style="margin:0; list-style:disc; padding-left:1.5em;">
+						<li><?php esc_html_e( 'ブラウザの拡張機能（広告ブロッカーなど）が AJAX 通信を妨害していないか確認してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( 'HTTPS サイトで HTTP の admin-ajax.php を呼び出している場合（混在コンテンツエラー）、WordPress の「サイトアドレス」設定が https:// になっているか確認してください。', 'shed-form' ); ?></li>
+						<li><?php esc_html_e( 'ブラウザのコンソール（F12 → コンソールタブ）にエラーメッセージが表示されている場合は、その内容をもとに調査してください。', 'shed-form' ); ?></li>
+					</ul>
+				</td>
+			</tr>
+		</tbody>
+	</table>
 </div>

@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
  * Generate complete HTML (with CSS) for preview rendering.
  */
 function shedform_render_preview_html( array $form_data ): string {
-	$css_url = SHEDFORM_URL . 'assets/css/shedform-style.css';
+	$css_url = SHEDFORM_URL . 'assets/css/shedform-style.css?ver=' . SHEDFORM_VERSION;
 
 	ob_start();
 	?>
@@ -16,7 +16,7 @@ function shedform_render_preview_html( array $form_data ): string {
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<link rel="stylesheet" href="<?php echo esc_url( $css_url ); ?>"> <?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone iframe HTML, wp_enqueue_style() not applicable ?>
 	<style>
-		body { margin: 16px; font-family: sans-serif; font-size: 14px; }
+		body { margin: 16px; font-family: sans-serif; font-size: 14px; overflow-x: hidden; }
 	</style>
 	</head>
 	<body>

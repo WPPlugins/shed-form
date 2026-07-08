@@ -551,7 +551,7 @@
 	.shedform-form-table td,
 	.shedform-confirm-table tr,
 	.shedform-confirm-table th,
-	.shedform-confirm-table td { display: block; width: 100% !important; }
+	.shedform-confirm-table td { display: block !important; width: 100% !important; box-sizing: border-box; }
 
 	.shedform-form-table th,
 	.shedform-confirm-table th {
@@ -570,14 +570,17 @@
 		margin-bottom: 0.3em;
 	}
 
-	.shedform-form-dl .shedform-row { flex-direction: column; }
-	.shedform-form-dl .shedform-row-dl-inner { flex-direction: column; }
+	.shedform-form-dl .shedform-row { flex-direction: column; width: 100%; overflow-x: hidden; }
+	.shedform-form-dl .shedform-row-dl-inner { flex-direction: column; width: 100%; min-width: 0; overflow-x: hidden; }
 	.shedform-form-dl .shedform-dt  {
 		width: 100% !important;
+		max-width: 100%;
 		border-right: none;
 		border-bottom: none;
+		box-sizing: border-box;
+		overflow: hidden;
 	}
-	.shedform-form-dl .shedform-dd  { width: 100%; }
+	.shedform-form-dl .shedform-dd  { width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
 	.shedform-form-dl .shedform-dd .shedform-input,
 	.shedform-form-dl .shedform-dd .shedform-textarea { max-width: 100%; }
 }
