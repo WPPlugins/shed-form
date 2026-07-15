@@ -1,7 +1,7 @@
 /* WP Shed Form - v0.6.0 */
 
 .shedform-form-wrap {
-	max-width: 800px;
+	max-width: 100%;
 	margin: 0 auto;
 	padding: 0;
 	overflow-x: hidden;
@@ -28,7 +28,7 @@
 .shedform-form-table .shedform-row > th,
 .shedform-form-table .shedform-row > td {
 	padding: 0.8em 1em;
-	border-bottom: 1px solid #ddd;
+	border-bottom: 1px solid var(--shedform-border, #ddd);
 	vertical-align: top;
 }
 
@@ -45,7 +45,8 @@
 
 .shedform-label-cell {
 	font-weight: 600;
-	background: #f7f8f9;
+	background: var(--shedform-label-bg, #f7f8f9);
+	color: var(--shedform-label-text, inherit);
 	white-space: nowrap;
 	font-size: 0.95em;
 	display: flex;
@@ -96,6 +97,7 @@
 /* ラベル列：背景を連続させるためborderをここに持つ */
 .shedform-form-dl .shedform-dt {
 	background: var(--shedform-label-bg, #f5f5f5);
+	color: var(--shedform-label-text, inherit);
 	padding: 12px 16px;
 	width: var(--shedform-label-width, 30%);
 	flex-shrink: 0;
@@ -145,13 +147,13 @@
 }
 
 .shedform-badge-required {
-	background: #e74c3c;
-	color: #fff;
+	background: var(--shedform-required-bg, #e74c3c);
+	color: var(--shedform-required-text, #fff);
 }
 
 .shedform-badge-optional {
-	background: #95a5a6;
-	color: #fff;
+	background: var(--shedform-optional-bg, #95a5a6);
+	color: var(--shedform-optional-text, #fff);
 }
 
 .shedform-text-required {
@@ -433,7 +435,7 @@
 	margin: 16px 0;
 	padding: 16px;
 	background: var(--shedform-consent-bg, #f8f9fa);
-	border: 1px solid var(--shedform-border, #ddd);
+	border: 1px solid var(--shedform-consent-border, #ddd);
 	border-radius: 4px;
 }
 
@@ -467,7 +469,7 @@
 .shedform-consent-scroll-box {
 	height: 150px;
 	overflow-y: scroll;
-	border: 1px solid var(--shedform-border, #ddd);
+	border: 1px solid var(--shedform-consent-border, #ddd);
 	border-radius: 4px;
 	padding: 12px;
 	margin-bottom: 8px;

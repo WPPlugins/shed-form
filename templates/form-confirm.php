@@ -7,8 +7,35 @@ defined( 'ABSPATH' ) || exit;
  * $form_id, $fields, $values, $rows, $settings
  * $layout_style, $label_width, $fields_by_row
  */
+$shedform_style_parts = array();
+$shedform_color_map   = array(
+	'color_label_bg'      => '--shedform-label-bg',
+	'color_label_text'    => '--shedform-label-text',
+	'color_border'        => '--shedform-border',
+	'color_required_bg'   => '--shedform-required-bg',
+	'color_required_text' => '--shedform-required-text',
+	'color_optional_bg'   => '--shedform-optional-bg',
+	'color_optional_text' => '--shedform-optional-text',
+);
+$shedform_css_vars = array();
+foreach ( $shedform_color_map as $shedform_ck => $shedform_cv ) {
+	$shedform_val = trim( $settings[ $shedform_ck ] ?? '' );
+	if ( '' !== $shedform_val ) {
+		$shedform_css_vars[] = $shedform_cv . ':' . esc_attr( $shedform_val );
+	}
+}
+if ( $shedform_css_vars ) {
+	$shedform_style_parts[] = '.shedform-form-wrap[data-shedform-id="' . absint( $form_id ) . '"]{' . implode( ';', $shedform_css_vars ) . '}';
+}
+$shedform_custom_css = trim( $settings['custom_css'] ?? '' );
+if ( '' !== $shedform_custom_css ) {
+	$shedform_style_parts[] = $shedform_custom_css;
+}
+if ( $shedform_style_parts ) {
+	echo '<style>' . implode( "\n", $shedform_style_parts ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized on save via wp_strip_all_tags
+}
 ?>
-<div class="shedform-form-wrap shedform-step-confirm">
+<div class="shedform-form-wrap shedform-step-confirm" data-shedform-id="<?php echo absint( $form_id ); ?>">
 
 	<p class="shedform-confirm-lead"><?php esc_html_e( '入力内容をご確認ください。', 'shed-form' ); ?></p>
 

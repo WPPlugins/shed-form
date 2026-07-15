@@ -354,6 +354,13 @@ $csv_url = add_query_arg( array(
 <div class="wrap">
 	<h1 class="wp-heading-inline"><?php esc_html_e( '送信履歴', 'shed-form' ); ?></h1>
 	<a href="<?php echo esc_url( $csv_url ); ?>" class="page-title-action"><?php esc_html_e( 'CSV出力', 'shed-form' ); ?></a>
+	<button type="button" id="shedform-delete-all-btn"
+		class="page-title-action"
+		style="color:#b32d2e; cursor:pointer; background:none; border:1px solid #b32d2e; border-radius:3px;"
+		data-form-id="<?php echo esc_attr( $filter_form_id ); ?>"
+		data-total="<?php echo esc_attr( $total ); ?>">
+		<?php esc_html_e( '全件削除', 'shed-form' ); ?>
+	</button>
 	<hr class="wp-header-end">
 
 	<!-- Status Tabs -->

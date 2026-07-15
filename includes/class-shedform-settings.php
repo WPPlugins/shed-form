@@ -149,6 +149,34 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 		}
 
 		/**
+		 * Returns all error message field definitions (key + translated label).
+		 * Single source of truth used by both the admin template and save handler.
+		 *
+		 * @return array<int, array{key: string, label: string}>
+		 */
+		public static function get_error_fields(): array {
+			return array(
+				array( 'key' => 'error_required',        'label' => __( '必須エラー', 'shed-form' ) ),
+				array( 'key' => 'error_email',           'label' => __( 'メール形式エラー', 'shed-form' ) ),
+				array( 'key' => 'error_email_confirm',   'label' => __( 'メール確認エラー', 'shed-form' ) ),
+				array( 'key' => 'error_exclude_carrier', 'label' => __( 'キャリアメールエラー', 'shed-form' ) ),
+				array( 'key' => 'error_min_length',      'label' => __( '最小文字数エラー', 'shed-form' ) ),
+				array( 'key' => 'error_max_length',      'label' => __( '最大文字数エラー', 'shed-form' ) ),
+				array( 'key' => 'error_pattern',         'label' => __( '形式エラー', 'shed-form' ) ),
+				array( 'key' => 'error_char_type',       'label' => __( '文字種エラー', 'shed-form' ) ),
+				array( 'key' => 'error_tel_type',        'label' => __( '電話番号形式エラー', 'shed-form' ) ),
+				array( 'key' => 'error_date_type',       'label' => __( '日付形式エラー', 'shed-form' ) ),
+				array( 'key' => 'error_min_value',       'label' => __( '最小値エラー', 'shed-form' ) ),
+				array( 'key' => 'error_max_value',       'label' => __( '最大値エラー', 'shed-form' ) ),
+				array( 'key' => 'error_min_checked',     'label' => __( '最小チェック数エラー', 'shed-form' ) ),
+				array( 'key' => 'error_max_checked',     'label' => __( '最大チェック数エラー', 'shed-form' ) ),
+				array( 'key' => 'error_general',         'label' => __( '一般エラー', 'shed-form' ) ),
+				array( 'key' => 'error_session',         'label' => __( 'セッションエラー', 'shed-form' ) ),
+				array( 'key' => 'error_turnstile',       'label' => __( 'Turnstileエラー', 'shed-form' ) ),
+			);
+		}
+
+		/**
 		 * Get default settings values.
 		 */
 		public static function get_defaults(): array {
@@ -167,8 +195,9 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'complete_message'       => 'お問い合わせありがとうございます。',
 				'save_submission'        => '1',
 				'form_description'       => '',
-				'layout_style'           => 'table',
+				'layout_style'           => 'dl',
 				'label_width'            => '30%',
+				'form_max_width'         => '',
 				'required_badge'         => 'badge',
 				'optional_badge'         => 'badge',
 				'required_text'          => '必須',
@@ -184,6 +213,13 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'error_pattern'          => '{label}の入力形式が正しくありません。',
 				'error_min_value'        => '{min}以上の値を入力してください。',
 				'error_max_value'        => '{max}以下の値を入力してください。',
+				'error_char_type'        => '{label}の入力形式が正しくありません。',
+				'error_tel_type'         => '正しい電話番号を入力してください。',
+				'error_date_type'        => '正しい日付を入力してください。',
+				'error_email_confirm'    => 'メールアドレスが一致しません。',
+				'error_exclude_carrier'  => '携帯キャリアのメールアドレスはご利用いただけません。',
+				'error_min_checked'      => '{min}個以上選択してください。',
+				'error_max_checked'      => '{max}個以下で選択してください。',
 				'error_general'          => '入力内容を確認してください。',
 				'error_session'          => 'セッションが切れました。再度入力してください。',
 				'turnstile_enabled'      => '0',
@@ -213,6 +249,14 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'expiry_end'             => '',
 				'expiry_before_message'  => 'このフォームはまだ受付を開始していません。',
 				'expiry_after_message'   => 'このフォームの受付は終了しました。',
+				'color_label_bg'         => '',
+				'color_label_text'       => '',
+				'color_border'           => '',
+				'color_required_bg'      => '',
+				'color_required_text'    => '',
+				'color_optional_bg'      => '',
+				'color_optional_text'    => '',
+				'custom_css'             => '',
 			);
 		}
 

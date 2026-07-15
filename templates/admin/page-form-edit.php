@@ -75,6 +75,10 @@ $column_counts = array(
 		   class="nav-tab <?php echo 'settings' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
 			<?php esc_html_e( '基本設定', 'shed-form' ); ?>
 		</a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form_id . '&tab=errors' ) ); ?>"
+		   class="nav-tab <?php echo 'errors' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
+			<?php esc_html_e( 'エラー文言', 'shed-form' ); ?>
+		</a>
 	</nav>
 
 	<input type="hidden" id="shedform-form-id" value="<?php echo esc_attr( (int) $form_id ); ?>">
@@ -91,19 +95,19 @@ $column_counts = array(
 		<div class="shedform-layout-bar">
 			<label for="shedform-layout-style"><?php esc_html_e( 'レイアウト', 'shed-form' ); ?></label>
 			<select id="shedform-layout-style" name="layout_style">
-				<option value="table" <?php selected( $settings['layout_style'] ?? 'table', 'table' ); ?>><?php esc_html_e( 'テーブル型', 'shed-form' ); ?></option>
-				<option value="stacked" <?php selected( $settings['layout_style'] ?? 'table', 'stacked' ); ?>><?php esc_html_e( 'スタック型', 'shed-form' ); ?></option>
-				<option value="inline" <?php selected( $settings['layout_style'] ?? 'table', 'inline' ); ?>><?php esc_html_e( 'インライン型', 'shed-form' ); ?></option>
-				<option value="dl" <?php selected( $settings['layout_style'] ?? 'table', 'dl' ); ?>><?php esc_html_e( 'DL型', 'shed-form' ); ?></option>
+				<option value="table" <?php selected( $settings['layout_style'] ?? 'dl', 'table' ); ?>><?php esc_html_e( 'テーブル型', 'shed-form' ); ?></option>
+				<option value="stacked" <?php selected( $settings['layout_style'] ?? 'dl', 'stacked' ); ?>><?php esc_html_e( 'スタック型', 'shed-form' ); ?></option>
+				<option value="inline" <?php selected( $settings['layout_style'] ?? 'dl', 'inline' ); ?>><?php esc_html_e( 'インライン型', 'shed-form' ); ?></option>
+				<option value="dl" <?php selected( $settings['layout_style'] ?? 'dl', 'dl' ); ?>><?php esc_html_e( 'DL型', 'shed-form' ); ?></option>
 			</select>
 			<label for="shedform-label-width" class="shedform-layout-bar-label-width"><?php esc_html_e( 'ラベル幅', 'shed-form' ); ?></label>
 			<input type="text" id="shedform-label-width" name="label_width" value="<?php echo esc_attr( $settings['label_width'] ?? '30%' ); ?>" class="small-text shedform-layout-bar-label-width">
 			<?php
 			$mw_raw = $settings['form_max_width'] ?? '';
 			if ( '' === $mw_raw ) {
-				$mw_num  = '800';
-				$mw_unit = 'px';
-				$mw_raw  = '800px';
+				$mw_num  = '100';
+				$mw_unit = '%';
+				$mw_raw  = '100%';
 			} elseif ( 'none' === $mw_raw ) {
 				$mw_num  = '';
 				$mw_unit = 'none';
@@ -124,11 +128,18 @@ $column_counts = array(
 				<option value="none" <?php selected( $mw_unit, 'none' ); ?>>none</option>
 			</select>
 			<input type="hidden" id="shedform-form-max-width" name="form_max_width" value="<?php echo esc_attr( $mw_raw ); ?>">
-			<button type="button" class="button shedform-save-layout-btn"><?php esc_html_e( 'レイアウト保存', 'shed-form' ); ?></button>
+			<?php
+			// カラー設定・カスタムCSS を hidden で埋め込む（プレビュー用 shedform_collect_form_state で参照）
+			foreach ( array( 'color_label_bg', 'color_label_text', 'color_border', 'color_required_bg', 'color_required_text', 'color_optional_bg', 'color_optional_text' ) as $shedform_ck ) :
+				echo '<input type="hidden" class="shedform-color-value" name="' . esc_attr( $shedform_ck ) . '" value="' . esc_attr( $settings[ $shedform_ck ] ?? '' ) . '">';
+			endforeach;
+			echo '<input type="hidden" id="shedform-custom-css" value="' . esc_attr( $settings['custom_css'] ?? '' ) . '">';
+			?>
+			<button type="button" class="button shedform-save-layout-btn" title="<?php esc_attr_e( 'レイアウトスタイル・ラベル幅・最大幅の設定を保存します', 'shed-form' ); ?>"><?php esc_html_e( 'レイアウト保存', 'shed-form' ); ?></button>
 			<span class="shedform-layout-saved-msg" style="display:none; color:#00a32a; font-size:13px;"><?php esc_html_e( '保存しました', 'shed-form' ); ?></span>
 		</div>
 
-		<p class="description" style="margin-bottom:12px;"><?php esc_html_e( '行やフィールドの追加・編集・削除は自動で保存されます。', 'shed-form' ); ?></p>
+		<p class="description" style="margin-bottom:12px;"><?php esc_html_e( '※ レイアウト設定の変更は「レイアウト保存」が必要です。行・フィールドの追加・編集・削除は自動保存されます。', 'shed-form' ); ?></p>
 		<div id="shedform-row-list">
 			<?php if ( empty( $rows ) ) : ?>
 				<p><?php esc_html_e( '行がありません。「行を追加」ボタンで追加してください。', 'shed-form' ); ?></p>
@@ -442,7 +453,10 @@ $column_counts = array(
 					</tr>
 					<tr>
 						<th><label for="shedform-admin-email-from-email"><?php esc_html_e( '差出人メールアドレス', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-admin-email-from-email" name="admin_email_from_email" value="<?php echo esc_attr( $settings['admin_email_from_email'] ?? '' ); ?>" class="regular-text"></td>
+						<td>
+							<input type="text" id="shedform-admin-email-from-email" name="admin_email_from_email" value="<?php echo esc_attr( $settings['admin_email_from_email'] ?? '' ); ?>" class="regular-text">
+							<p class="description"><?php esc_html_e( '初期値: noreply@{domain}', 'shed-form' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><label for="shedform-admin-email-subject"><?php esc_html_e( '件名', 'shed-form' ); ?></label></th>
@@ -827,62 +841,6 @@ $column_counts = array(
 			</div>
 		</div>
 
-		<!-- Error messages section -->
-		<div class="postbox closed">
-			<button type="button" class="handlediv" aria-expanded="false">
-				<span class="screen-reader-text"><?php esc_html_e( 'エラー文言設定を開閉', 'shed-form' ); ?></span>
-				<span class="toggle-indicator" aria-hidden="true"></span>
-			</button>
-			<div class="postbox-header">
-				<h2><?php esc_html_e( 'エラー文言設定', 'shed-form' ); ?></h2>
-			</div>
-			<div class="inside">
-				<p class="description"><?php esc_html_e( '未入力の場合はプラグインのデフォルト文言を使用します。', 'shed-form' ); ?></p>
-				<table class="form-table">
-					<tr>
-						<th><label for="shedform-error-required"><?php esc_html_e( '必須エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-required" name="error_required" value="<?php echo esc_attr( $settings['error_required'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'この項目は必須です。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-email"><?php esc_html_e( 'メール形式エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-email" name="error_email" value="<?php echo esc_attr( $settings['error_email'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '正しいメールアドレスを入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-min-length"><?php esc_html_e( '最小文字数エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-min-length" name="error_min_length" value="<?php echo esc_attr( $settings['error_min_length'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '{min}文字以上で入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-max-length"><?php esc_html_e( '最大文字数エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-max-length" name="error_max_length" value="<?php echo esc_attr( $settings['error_max_length'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '{max}文字以内で入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-pattern"><?php esc_html_e( '形式エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-pattern" name="error_pattern" value="<?php echo esc_attr( $settings['error_pattern'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '正しい形式で入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-min-value"><?php esc_html_e( '最小値エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-min-value" name="error_min_value" value="<?php echo esc_attr( $settings['error_min_value'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '{min}以上の値を入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-max-value"><?php esc_html_e( '最大値エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-max-value" name="error_max_value" value="<?php echo esc_attr( $settings['error_max_value'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '{max}以下の値を入力してください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-general"><?php esc_html_e( '一般エラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-general" name="error_general" value="<?php echo esc_attr( $settings['error_general'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( '入力内容にエラーがあります。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-session"><?php esc_html_e( 'セッションエラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-session" name="error_session" value="<?php echo esc_attr( $settings['error_session'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'セッションが無効です。ページを再読み込みしてください。', 'shed-form' ); ?>"></td>
-					</tr>
-					<tr>
-						<th><label for="shedform-error-turnstile"><?php esc_html_e( 'Turnstileエラー', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-error-turnstile" name="error_turnstile" value="<?php echo esc_attr( $settings['error_turnstile'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'セキュリティ認証に失敗しました。', 'shed-form' ); ?>"></td>
-					</tr>
-				</table>
-			</div>
-		</div>
-
 		<!-- Security settings section -->
 		<div class="postbox">
 			<button type="button" class="handlediv" aria-expanded="true">
@@ -1130,6 +1088,106 @@ $column_counts = array(
 			</div>
 		</div>
 
+		<h3><?php esc_html_e( 'カラー設定', 'shed-form' ); ?></h3>
+		<p class="description"><?php esc_html_e( '空欄の場合はデフォルトの配色が適用されます。リセットボタンでデフォルトに戻せます。', 'shed-form' ); ?></p>
+		<table class="form-table">
+			<?php
+			$shedform_color_fields = array(
+				array( 'key' => 'color_label_bg',      'label' => 'ラベル背景色',     'default' => '#f5f5f5', 'note' => 'DL型レイアウトのラベル背景色' ),
+				array( 'key' => 'color_label_text',    'label' => 'ラベル文字色',     'default' => '#333333', 'note' => 'DL型レイアウトのラベル文字色' ),
+				array( 'key' => 'color_border',        'label' => '枠線色',           'default' => '#dddddd', 'note' => 'DL型レイアウトの枠線・区切り線色' ),
+				array( 'key' => 'color_required_bg',   'label' => '必須バッジ背景色', 'default' => '#e74c3c', 'note' => '全レイアウト共通' ),
+				array( 'key' => 'color_required_text', 'label' => '必須バッジ文字色', 'default' => '#ffffff', 'note' => '全レイアウト共通' ),
+				array( 'key' => 'color_optional_bg',   'label' => '任意バッジ背景色', 'default' => '#95a5a6', 'note' => '全レイアウト共通' ),
+				array( 'key' => 'color_optional_text', 'label' => '任意バッジ文字色', 'default' => '#ffffff', 'note' => '全レイアウト共通' ),
+			);
+			foreach ( $shedform_color_fields as $shedform_cf ) :
+				$shedform_stored  = $settings[ $shedform_cf['key'] ] ?? '';
+				$shedform_display = $shedform_stored !== '' ? $shedform_stored : $shedform_cf['default'];
+			?>
+			<tr>
+				<th><?php echo esc_html__( $shedform_cf['label'], 'shed-form' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText ?></th>
+				<td>
+					<input type="color"
+						class="shedform-color-picker"
+						data-key="<?php echo esc_attr( $shedform_cf['key'] ); ?>"
+						data-default="<?php echo esc_attr( $shedform_cf['default'] ); ?>"
+						value="<?php echo esc_attr( $shedform_display ); ?>">
+					<input type="hidden"
+						class="shedform-color-value"
+						name="<?php echo esc_attr( $shedform_cf['key'] ); ?>"
+						value="<?php echo esc_attr( $shedform_stored ); ?>">
+					<button type="button"
+						class="button shedform-color-reset"
+						data-key="<?php echo esc_attr( $shedform_cf['key'] ); ?>"
+						data-default="<?php echo esc_attr( $shedform_cf['default'] ); ?>">
+						<?php esc_html_e( 'リセット', 'shed-form' ); ?>
+					</button>
+					<span style="font-size:12px;color:#888;margin-left:4px;"><?php echo esc_html( $shedform_cf['note'] ); ?></span>
+				</td>
+			</tr>
+			<?php endforeach; ?>
+		</table>
+
+		<h3><?php esc_html_e( 'カスタム CSS', 'shed-form' ); ?></h3>
+		<table class="form-table">
+			<tr>
+				<th><label for="shedform-custom-css"><?php esc_html_e( 'カスタム CSS', 'shed-form' ); ?></label></th>
+				<td>
+					<textarea id="shedform-custom-css" name="custom_css" rows="8" class="large-text code"
+						placeholder=".shedform-btn { background: #1a73e8; border-radius: 4px; }"><?php echo esc_textarea( $settings['custom_css'] ?? '' ); ?></textarea>
+					<p class="description">
+						<?php esc_html_e( 'このフォームにのみ適用される CSS を入力してください。通常の CSS セレクタ形式で記述できます。', 'shed-form' ); ?>
+					</p>
+					<details style="margin-top:8px;">
+						<summary style="cursor:pointer;color:#2271b1;font-size:13px;"><?php esc_html_e( '利用可能なセレクタ・CSS 変数を見る', 'shed-form' ); ?></summary>
+						<div style="margin-top:10px;font-size:12px;line-height:1.8;">
+
+							<p style="margin:0 0 6px;font-weight:600;"><?php esc_html_e( '主なセレクタ', 'shed-form' ); ?></p>
+							<table style="border-collapse:collapse;width:100%;margin-bottom:12px;">
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-form-wrap</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'フォーム全体のラッパー', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-input</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'テキスト・テキストエリア入力欄', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-select</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'セレクトボックス', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-btn</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'すべてのボタン共通', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-btn-primary</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '送信ボタン', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-btn-secondary</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '戻るボタン', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-row</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '各フィールド行', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-dt</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'DL 型ラベル', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-dd</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'DL 型フィールド欄', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-label-cell</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'テーブル型ラベルセル', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-field-cell</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'テーブル型フィールドセル', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-badge-required</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '必須バッジ', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-badge-optional</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '任意バッジ', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">.shedform-error-msg</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'バリデーションエラー文', 'shed-form' ); ?></td></tr>
+							</table>
+
+							<p style="margin:0 0 6px;font-weight:600;"><?php esc_html_e( 'CSS 変数（カラー設定の値を上書き可）', 'shed-form' ); ?></p>
+							<table style="border-collapse:collapse;width:100%;margin-bottom:12px;">
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-label-bg</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'ラベル背景色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-label-text</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( 'ラベル文字色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-border</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '枠線・区切り線色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-required-bg</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '必須バッジ背景色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-required-text</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '必須バッジ文字色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-optional-bg</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '任意バッジ背景色', 'shed-form' ); ?></td></tr>
+								<tr><td style="padding:2px 8px;font-family:monospace;white-space:nowrap;">--shedform-optional-text</td><td style="padding:2px 8px;color:#555;"><?php esc_html_e( '任意バッジ文字色', 'shed-form' ); ?></td></tr>
+							</table>
+
+							<p style="margin:0 0 6px;font-weight:600;"><?php esc_html_e( '記述例', 'shed-form' ); ?></p>
+							<pre style="background:#f6f7f7;padding:10px;font-size:11px;line-height:1.7;overflow-x:auto;margin:0;">/* ボタンを角丸・色変更 */
+.shedform-btn-primary { background: #1a73e8; border-radius: 8px; }
+
+/* 入力欄の角丸 */
+.shedform-input, .shedform-select { border-radius: 6px; }
+
+/* ラベル背景色を変数で上書き */
+.shedform-form-wrap { --shedform-label-bg: #e8f0fe; }</pre>
+
+						</div>
+					</details>
+				</td>
+			</tr>
+		</table>
+
 		<p>
 			<button type="button" class="button button-primary shedform-save-settings-btn"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
 			<span class="shedform-save-result-msg"></span>
@@ -1137,8 +1195,41 @@ $column_counts = array(
 	</div>
 
 	<?php endif; ?>
+
+	<?php if ( 'errors' === $active_tab ) : ?>
+	<!-- ==============================
+	     Tab: エラー文言設定
+	     ============================== -->
+	<?php $shedform_err_defaults = Shedform_Settings::get_defaults(); ?>
+	<div class="shedform-tab-content" id="shedform-tab-errors">
+		<p>
+			<button type="button" class="button button-primary shedform-save-settings-btn"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
+			<span class="shedform-save-result-msg"></span>
+		</p>
+		<p class="description">
+			<?php esc_html_e( '利用可能な変数：{label}（項目名）、{min}（最小値）、{max}（最大値）', 'shed-form' ); ?>
+		</p>
+		<table class="form-table">
+			<?php foreach ( Shedform_Settings::get_error_fields() as $shedform_ef ) :
+				$shedform_ef_key = $shedform_ef['key'];
+				$shedform_ef_val = $settings[ $shedform_ef_key ] ?? $shedform_err_defaults[ $shedform_ef_key ] ?? '';
+			?>
+			<tr>
+				<th><label for="shedform-<?php echo esc_attr( str_replace( '_', '-', $shedform_ef_key ) ); ?>"><?php echo esc_html( $shedform_ef['label'] ); ?></label></th>
+				<td><input type="text" id="shedform-<?php echo esc_attr( str_replace( '_', '-', $shedform_ef_key ) ); ?>" name="<?php echo esc_attr( $shedform_ef_key ); ?>" value="<?php echo esc_attr( $shedform_ef_val ); ?>" class="regular-text"></td>
+			</tr>
+			<?php endforeach; ?>
+		</table>
+		<p>
+			<button type="button" class="button button-primary shedform-save-settings-btn"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
+			<span class="shedform-save-result-msg"></span>
+		</p>
+	</div>
+	<?php endif; ?>
+
 	</div><!-- .shedform-edit-settings -->
 
+	<?php if ( 'errors' !== $active_tab ) : ?>
 	<div class="shedform-resize-handle" id="shedform-resize-handle"></div>
 
 	<div class="shedform-preview-pane" id="shedform-preview-pane">
@@ -1157,6 +1248,7 @@ $column_counts = array(
 			<label><input type="radio" name="shedform_preview_width" value="375px"> <?php esc_html_e( 'スマホ', 'shed-form' ); ?></label>
 		</div>
 	</div><!-- .shedform-preview-pane -->
+	<?php endif; ?>
 
 	</div><!-- .shedform-edit-page -->
 </div>

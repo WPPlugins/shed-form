@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.8.0
+Stable tag: 1.10.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,26 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.10.0 =
+* Added: Error Messages tab — 17 error strings (required, email, length, pattern, checkbox count, etc.) can now be customized per form; empty fields automatically fall back to plugin defaults.
+* Added: Per-form color picker settings for label background, label text, border, and badge colors (admin settings tab).
+* Added: Per-form custom CSS textarea with an inline CSS selector and CSS variable reference guide.
+* Added: CSS custom properties for table layout — label cell background (--shedform-label-bg), label text color (--shedform-label-text), and row border (--shedform-border).
+* Added: Separate CSS variable for consent field and scroll-box border (--shedform-consent-border), decoupled from --shedform-border.
+* Fixed: Per-form color and custom CSS settings are now reflected in the field settings tab preview.
+* Changed: Form wrapper now outputs a data-shedform-id attribute to scope per-form CSS custom properties without cross-form interference.
+* Changed: Badge colors now use CSS custom properties (--shedform-required-bg, --shedform-required-text, --shedform-optional-bg, --shedform-optional-text) for theming.
+
+= 1.9.0 =
+* Added: Bulk delete all submissions button on the submission history list page (with confirmation dialog, optional per-form scope, and physical file cleanup).
+
+= 1.8.1 =
+* Fixed: TinyMCE editor content changes in the settings tab now correctly trigger the preview update (switched to AddEditor event binding to handle async initialization).
+* Fixed: Unsaved-changes warning now correctly detects saves from all save buttons (mail, settings, layout).
+* Changed: Default layout style changed from table to DL for new forms.
+* Changed: Default form max-width changed from 800px to 100%.
+* Changed: Layout save button tooltip added to clarify which settings it saves.
 
 = 1.8.0 =
 * Fixed: DL layout and table layout now display correctly on mobile — padding overflow caused right-edge clipping; resolved by adding box-sizing: border-box and display: block !important to mobile media query.

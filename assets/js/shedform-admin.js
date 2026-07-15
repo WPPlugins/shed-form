@@ -1311,6 +1311,18 @@
             var blockedIpsEl = document.getElementById('shedform-blocked-ips');
             if (blockedIpsEl) data.settings.blocked_ips = blockedIpsEl.value;
 
+            // Color settings
+            ['color_label_bg', 'color_label_text', 'color_border',
+             'color_required_bg', 'color_required_text',
+             'color_optional_bg', 'color_optional_text'].forEach(function (key) {
+                var el = document.querySelector('.shedform-color-value[name="' + key + '"]');
+                if (el) data.settings[key] = el.value;
+            });
+
+            // Custom CSS
+            var customCssEl = document.getElementById('shedform-custom-css');
+            if (customCssEl) data.settings.custom_css = customCssEl.value;
+
             shedform_admin_ajax('shedform_save_settings', data, function (json) {
                 shedform_show_save_result(settingsBtn, json.success);
             });
@@ -1555,16 +1567,25 @@
             var el = document.querySelector(selector);
             return el ? el.value : '';
         }
+        var settings = {
+            layout_style:     getInputVal('[name="layout_style"]') || 'table',
+            label_width:      getInputVal('[name="label_width"]') || '30%',
+            form_description: getInputVal('[name="form_description"]') || '',
+            required_text:    getInputVal('[name="required_text"]') || '必須',
+            optional_text:    getInputVal('[name="optional_text"]') || '任意',
+            required_badge:   getInputVal('[name="required_badge"]') || 'badge',
+            optional_badge:   getInputVal('[name="optional_badge"]') || 'badge',
+        };
+        ['color_label_bg', 'color_label_text', 'color_border',
+         'color_required_bg', 'color_required_text',
+         'color_optional_bg', 'color_optional_text'].forEach(function (key) {
+            var el = document.querySelector('.shedform-color-value[name="' + key + '"]');
+            if (el) settings[key] = el.value;
+        });
+        var customCssEl = document.getElementById('shedform-custom-css');
+        if (customCssEl) settings.custom_css = customCssEl.value;
         return {
-            settings: {
-                layout_style:     getInputVal('[name="layout_style"]') || 'table',
-                label_width:      getInputVal('[name="label_width"]') || '30%',
-                form_description: getInputVal('[name="form_description"]') || '',
-                required_text:    getInputVal('[name="required_text"]') || '必須',
-                optional_text:    getInputVal('[name="optional_text"]') || '任意',
-                required_badge:   getInputVal('[name="required_badge"]') || 'badge',
-                optional_badge:   getInputVal('[name="optional_badge"]') || 'badge',
-            },
+            settings: settings,
             rows: shedform_collect_rows(),
         };
     }
@@ -1911,17 +1932,19 @@
                 if (el) el.addEventListener('input', shedform_preview_debounced);
             });
         } else if (tab === 'settings') {
-            // TinyMCE のコンテンツ変更を監視
+            // TinyMCE の初期化完了後にバインド
             if (typeof tinymce !== 'undefined') {
-                var cmEditor = tinymce.get('shedform-complete-message');
-                if (cmEditor) {
-                    cmEditor.on('input change keyup', shedform_preview_debounced);
-                }
+                tinymce.on('AddEditor', function (e) {
+                    if (e.editor.id === 'shedform-complete-message') {
+                        e.editor.on('input change keyup', shedform_preview_debounced);
+                    }
+                });
             }
             // テキストモードのフォールバック
             var msgEl = document.getElementById('shedform-complete-message');
             if (msgEl) msgEl.addEventListener('input', shedform_preview_debounced);
         }
+
     }
 
     /* -------------------------------------------------------
@@ -2075,6 +2098,64 @@
                     });
             });
         });
+
+        // Color pickers
+        document.querySelectorAll('.shedform-color-picker').forEach(function (picker) {
+            picker.addEventListener('input', function () {
+                var key = this.getAttribute('data-key');
+                var hidden = document.querySelector('.shedform-color-value[name="' + key + '"]');
+                if (hidden) hidden.value = this.value;
+            });
+        });
+        document.querySelectorAll('.shedform-color-reset').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var key = this.getAttribute('data-key');
+                var def = this.getAttribute('data-default');
+                var picker = document.querySelector('.shedform-color-picker[data-key="' + key + '"]');
+                var hidden = document.querySelector('.shedform-color-value[name="' + key + '"]');
+                if (picker) picker.value = def;
+                if (hidden) hidden.value = '';
+            });
+        });
+
+        // Delete all submissions
+        var deleteAllBtn = document.getElementById('shedform-delete-all-btn');
+        if (deleteAllBtn) {
+            deleteAllBtn.addEventListener('click', function () {
+                var total = parseInt(this.getAttribute('data-total'), 10) || 0;
+                var formId = this.getAttribute('data-form-id') || '0';
+                var msg = total > 0
+                    ? total + ' 件の送信データをすべて削除しますか？この操作は取り消せません。'
+                    : '送信データをすべて削除しますか？この操作は取り消せません。';
+                if (!confirm(msg)) return;
+
+                var self = this;
+                self.disabled = true;
+                self.textContent = '削除中...';
+
+                var fd = new FormData();
+                fd.append('action', 'shedform_delete_all_submissions');
+                fd.append('nonce', shedformAdmin.nonce);
+                fd.append('form_id', formId);
+
+                fetch(shedformAdmin.ajax_url, { method: 'POST', body: fd })
+                    .then(function (res) { return res.json(); })
+                    .then(function (res) {
+                        if (res.success) {
+                            window.location.href = shedformAdmin.admin_url + '?page=shedform-submissions';
+                        } else {
+                            alert(res.data || 'エラーが発生しました。');
+                            self.disabled = false;
+                            self.textContent = '全件削除';
+                        }
+                    })
+                    .catch(function () {
+                        alert('エラーが発生しました。');
+                        self.disabled = false;
+                        self.textContent = '全件削除';
+                    });
+            });
+        }
 
         // Delete submission
         document.querySelectorAll('.shedform-delete-submission-btn').forEach(function (btn) {
@@ -2505,9 +2586,9 @@
         var isDirty = false;
         var isSaving = false;
 
-        // メール設定・基本設定タブでのみ変更検知（フィールド設定は自動保存のため除外）
+        // メール設定・基本設定・エラー文言タブでのみ変更検知（フィールド設定は自動保存のため除外）
         function isWatchedTab(el) {
-            return el.closest('#shedform-tab-mail') || el.closest('#shedform-tab-settings');
+            return el.closest('#shedform-tab-mail') || el.closest('#shedform-tab-settings') || el.closest('#shedform-tab-errors');
         }
 
         document.addEventListener('input', function (e) {
@@ -2527,7 +2608,7 @@
         }
 
         // 保存ボタンクリック時はダーティフラグをリセット
-        document.querySelectorAll('.shedform-save-btn, .shedform-save-layout-btn, #shedform-settings-save-btn, #shedform-mail-save-btn').forEach(function (btn) {
+        document.querySelectorAll('.shedform-save-mail-btn, .shedform-save-settings-btn, .shedform-save-layout-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 isSaving = true;
             });

@@ -34,6 +34,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			add_action( 'wp_ajax_shedform_restore_submission', array( self::class, 'ajax_restore_submission' ) );
 			add_action( 'wp_ajax_shedform_block_ip', array( self::class, 'ajax_block_ip' ) );
 			add_action( 'wp_ajax_shedform_delete_submission', array( self::class, 'ajax_delete_submission' ) );
+		add_action( 'wp_ajax_shedform_delete_all_submissions', array( self::class, 'ajax_delete_all_submissions' ) );
 			add_action( 'wp_ajax_shedform_verify_spam_score', array( self::class, 'ajax_verify_spam_score' ) );
 			add_action( 'wp_ajax_shedform_get_default_phrases', array( self::class, 'ajax_get_default_phrases' ) );
 			add_action( 'wp_ajax_shedform_download_file', array( self::class, 'ajax_download_file' ) );
@@ -568,26 +569,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			}
 
 			// Error message settings.
-			$error_keys = array(
-				'error_required',
-				'error_email',
-				'error_min_length',
-				'error_max_length',
-				'error_pattern',
-				'error_min_value',
-				'error_max_value',
-				'error_general',
-				'error_session',
-				'error_turnstile',
-				'error_char_type',
-				'error_tel_type',
-				'error_date_type',
-				'error_email_confirm',
-				'error_exclude_carrier',
-				'error_min_checked',
-				'error_max_checked',
-			);
-			foreach ( $error_keys as $key ) {
+			foreach ( array_column( Shedform_Settings::get_error_fields(), 'key' ) as $key ) {
 				if ( isset( $settings[ $key ] ) ) {
 					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $settings[ $key ] ) );
 				}
@@ -628,6 +610,21 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					Shedform_Settings::set( $form_id, 'blocked_phrases', wp_json_encode( $clean, JSON_UNESCAPED_UNICODE ) );
 				}
 			}
+
+		// Color settings.
+		$color_keys = array( 'color_label_bg', 'color_label_text', 'color_border', 'color_required_bg', 'color_required_text', 'color_optional_bg', 'color_optional_text' );
+		foreach ( $color_keys as $key ) {
+			if ( isset( $settings[ $key ] ) ) {
+				$sanitized = sanitize_hex_color( $settings[ $key ] );
+				Shedform_Settings::set( $form_id, $key, null !== $sanitized ? $sanitized : '' );
+			}
+		}
+
+		// Custom CSS.
+		if ( isset( $settings['custom_css'] ) ) {
+			$safe_css = str_replace( '</style>', '<\/style>', wp_strip_all_tags( $settings['custom_css'] ) );
+			Shedform_Settings::set( $form_id, 'custom_css', $safe_css );
+		}
 
 			wp_send_json_success();
 		}
@@ -1463,6 +1460,63 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$wpdb->delete( $table_sub,        array( 'id' => $sub_id ),            array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
 			wp_send_json_success( __( '送信データを削除しました。', 'shed-form' ) );
+		}
+
+		/**
+		 * Delete all submissions (optionally filtered by form_id).
+		 */
+		public static function ajax_delete_all_submissions(): void {
+			check_ajax_referer( 'shedform_admin_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( __( '権限がありません。', 'shed-form' ), 403 );
+			}
+
+			$form_id = absint( $_POST['form_id'] ?? 0 );
+
+			global $wpdb;
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- table names are built from $wpdb->prefix + literal strings, never user-supplied
+			$table_sub        = $wpdb->prefix . 'shedform_submissions';
+			$table_sub_fields = $wpdb->prefix . 'shedform_submission_fields';
+			$table_sub_memos  = $wpdb->prefix . 'shedform_submission_memos';
+			$table_sub_files  = $wpdb->prefix . 'shedform_submission_files';
+
+			// 削除対象の ID を取得
+			if ( $form_id > 0 ) {
+				$sub_ids = $wpdb->get_col(
+					$wpdb->prepare( "SELECT id FROM {$table_sub} WHERE form_id = %d", $form_id )
+				);
+			} else {
+				$sub_ids = $wpdb->get_col( "SELECT id FROM {$table_sub}" );
+			}
+			// phpcs:enable
+
+			if ( empty( $sub_ids ) ) {
+				wp_send_json_success( __( '削除対象のデータがありません。', 'shed-form' ) );
+			}
+
+			// サーバー保存済み添付ファイルを削除
+			$safe_ids   = implode( ',', array_map( 'absint', $sub_ids ) );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- table names are $wpdb->prefix + literals; $safe_ids is absint-sanitized
+			$file_paths = $wpdb->get_col( "SELECT file_path FROM {$table_sub_files} WHERE submission_id IN ({$safe_ids})" );
+			foreach ( $file_paths as $path ) {
+				if ( is_string( $path ) && file_exists( $path ) ) {
+					wp_delete_file( $path );
+				}
+			}
+
+			// 関連テーブルを一括削除
+			$wpdb->query( "DELETE FROM {$table_sub_files}  WHERE submission_id IN ({$safe_ids})" );
+			$wpdb->query( "DELETE FROM {$table_sub_fields} WHERE submission_id IN ({$safe_ids})" );
+			$wpdb->query( "DELETE FROM {$table_sub_memos}  WHERE submission_id IN ({$safe_ids})" );
+			$wpdb->query( "DELETE FROM {$table_sub}        WHERE id IN ({$safe_ids})" );
+			// phpcs:enable
+
+			$count = count( $sub_ids );
+			/* translators: %d: number of deleted submissions */
+			wp_send_json_success( sprintf( __( '%d 件の送信データを削除しました。', 'shed-form' ), $count ) );
 		}
 
 		/**
