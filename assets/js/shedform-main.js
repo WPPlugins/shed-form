@@ -20,6 +20,7 @@
 		shedform_init_conditions();
 		shedform_init_consent_scroll();
 		shedform_init_file_validation();
+		shedform_init_scroll_to_form();
 	});
 
 	// CDNキャッシュ対策: クライアント側で有効期限を再チェック
@@ -115,6 +116,15 @@
 	function shedform_clear_zipcode_error(input) {
 		var existing = input.parentNode.querySelector('.shedform-zipcode-error');
 		if (existing) existing.remove();
+	}
+
+	// 確認・完了ステップへの遷移後にフォーム位置へスクロール
+	function shedform_init_scroll_to_form() {
+		var target = document.querySelector(
+			'.shedform-form-wrap.shedform-step-confirm, .shedform-form-wrap.shedform-step-complete'
+		);
+		if (!target) return;
+		target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	// スクロール強制の同意チェックボックス

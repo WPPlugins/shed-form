@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.10.1 =
+* Fixed: Page now smoothly scrolls to the form after transitioning to the confirmation or completion screen.
 
 = 1.10.0 =
 * Added: Error Messages tab — 17 error strings (required, email, length, pattern, checkbox count, etc.) can now be customized per form; empty fields automatically fall back to plugin defaults.
