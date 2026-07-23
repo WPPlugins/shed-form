@@ -40,6 +40,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			add_action( 'wp_ajax_shedform_download_file', array( self::class, 'ajax_download_file' ) );
 			add_action( 'wp_ajax_shedform_fetch_cloud_phrases', array( self::class, 'ajax_fetch_cloud_phrases' ) );
 			add_action( 'wp_ajax_shedform_connectivity_test', array( self::class, 'ajax_connectivity_test' ) );
+			add_action( 'wp_ajax_shedform_test_gchat', array( self::class, 'ajax_test_gchat' ) );
 
 			// CSV export
 			add_action( 'admin_post_shedform_export_csv', array( self::class, 'handle_export_csv' ) );
@@ -191,6 +192,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					'ajax_test_timeout'    => __( '❌ タイムアウト（admin-ajax.php に到達できません）', 'shed-form' ),
 					'ajax_test_blocked'    => __( '❌ HTTP {status}（admin-ajax.php がブロックされています）', 'shed-form' ),
 					'ajax_test_error'      => __( '❌ 通信エラー（admin-ajax.php がブロックされている可能性があります）', 'shed-form' ),
+					'gchat_test_sending'   => __( '送信中...', 'shed-form' ),
 				),
 			) );
 
@@ -687,11 +689,21 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			}
 
 			// Mail toggle ON/OFF (0 or 1).
-			$toggle_keys = array( 'admin_mail_enabled', 'reply_mail_enabled' );
+			$toggle_keys = array( 'admin_mail_enabled', 'reply_mail_enabled', 'gchat_enabled', 'gchat_notify_spam' );
 			foreach ( $toggle_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
 					Shedform_Settings::set( $form_id, $key, $mail[ $key ] === '1' ? '1' : '0' );
 				}
+			}
+
+			// Google Chat Webhook URL.
+			if ( isset( $mail['gchat_webhook'] ) ) {
+				Shedform_Settings::set( $form_id, 'gchat_webhook', esc_url_raw( $mail['gchat_webhook'] ) );
+			}
+
+			// Google Chat body template.
+			if ( isset( $mail['gchat_body'] ) ) {
+				Shedform_Settings::set( $form_id, 'gchat_body', sanitize_textarea_field( $mail['gchat_body'] ) );
 			}
 
 			wp_send_json_success();
@@ -1631,6 +1643,77 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				wp_send_json_error( null, 403 );
 			}
 			wp_send_json_success();
+		}
+
+		/**
+		 * Google Chat テスト送信。
+		 */
+		public static function ajax_test_gchat(): void {
+			check_ajax_referer( 'shedform_admin_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( esc_html__( '権限がありません。', 'shed-form' ), 403 );
+			}
+
+			$webhook  = esc_url_raw( wp_unslash( $_POST['gchat_webhook'] ?? '' ) );
+			$body_raw = sanitize_textarea_field( wp_unslash( $_POST['gchat_body'] ?? '' ) );
+
+			if ( empty( $webhook ) ) {
+				wp_send_json_error( esc_html__( 'Webhook URL が入力されていません。', 'shed-form' ) );
+			}
+
+			$message = ! empty( $body_raw ) ? $body_raw : shedform_get_default_gchat_body();
+
+			$host = wp_parse_url( home_url(), PHP_URL_HOST );
+
+			$message = str_replace(
+				array( '{site_name}', '{site_url}', '{domain}', '{date}', '{serial}', '{form_name}', '{status}', '{submission_url}', '{all_fields}', '{spam_score}', '{subject}' ),
+				array(
+					get_bloginfo( 'name' ),
+					home_url(),
+					$host ? $host : '',
+					wp_date( 'Y-m-d H:i:s' ),
+					'TEST-000001',
+					__( 'テストフォーム', 'shed-form' ),
+					__( '通常', 'shed-form' ),
+					admin_url( 'admin.php?page=shedform-submissions' ),
+					__( 'お名前: テスト 太郎', 'shed-form' ) . "\n" . __( 'メールアドレス: test@example.com', 'shed-form' ),
+					'0',
+					'',
+				),
+				$message
+			);
+
+			// 未置換のプレースホルダを除去
+			$message = preg_replace( '/\{[a-zA-Z0-9_]+\}/', '', $message );
+
+			/* translators: test prefix prepended to Google Chat test messages */
+			$prefix   = __( '[テスト送信] ', 'shed-form' );
+			$response = wp_remote_post(
+				$webhook,
+				array(
+					'headers' => array( 'Content-Type' => 'application/json; charset=utf-8' ),
+					'body'    => wp_json_encode( array( 'text' => $prefix . $message ) ),
+					'timeout' => 10,
+				)
+			);
+
+			if ( is_wp_error( $response ) ) {
+				wp_send_json_error( esc_html( $response->get_error_message() ) );
+			}
+
+			$code = wp_remote_retrieve_response_code( $response );
+			if ( $code >= 200 && $code < 300 ) {
+				wp_send_json_success( esc_html__( 'テスト通知を送信しました。', 'shed-form' ) );
+			} else {
+				wp_send_json_error(
+					sprintf(
+						/* translators: %d: HTTP response code */
+						esc_html__( '送信に失敗しました（HTTP %d）。Webhook URL を確認してください。', 'shed-form' ),
+						(int) $code
+					)
+				);
+			}
 		}
 	}
 }

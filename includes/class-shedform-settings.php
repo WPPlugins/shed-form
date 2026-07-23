@@ -257,6 +257,10 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'color_optional_bg'      => '',
 				'color_optional_text'    => '',
 				'custom_css'             => '',
+				'gchat_enabled'          => '0',
+				'gchat_webhook'          => '',
+				'gchat_notify_spam'      => '0',
+				'gchat_body'             => '',
 			);
 		}
 

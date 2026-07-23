@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.10.1
+Stable tag: 1.10.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.10.2 =
+* Added: Google Chat notification support per form — configure a Webhook URL, choose whether to include spam-held submissions, and customize the message body with template variables. A test-send button is available to verify the webhook before going live.
 
 = 1.10.1 =
 * Fixed: Page now smoothly scrolls to the form after transitioning to the confirmation or completion screen.

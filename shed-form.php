@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.10.1
+ * Version:     1.10.2
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.10.1' );
+define( 'SHEDFORM_VERSION', '1.10.2' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -1302,6 +1302,84 @@ function shedform_send_hold_notification( int $form_id, int $submission_id, arra
 			admin_url( 'admin.php?page=shedform-submissions&status=9' )
 		)
 	);
+}
+
+/**
+ * Google Chat 通知のデフォルトメッセージテンプレートを返す
+ */
+function shedform_get_default_gchat_body(): string {
+	return "🔔 *{site_name}* へのお問い合わせ（{form_name}）\n\n"
+		. "日時: {date}\n"
+		. "受付番号: {serial}\n"
+		. "ステータス: {status}\n\n"
+		. "{all_fields}\n\n"
+		. "▶ 詳細: {submission_url}";
+}
+
+/**
+ * Google Chat Incoming Webhook へ送信通知を送る
+ *
+ * @param int              $form_id       フォームID
+ * @param Shedform_Mailer  $mailer        メーラーインスタンス（プレースホルダ解決に使用）
+ * @param string           $spam_action   'allow' | 'hold'
+ * @param int              $submission_id 送信履歴ID（0 の場合は一覧リンク）
+ * @param int              $spam_score    スパムスコア
+ */
+function shedform_send_gchat_notification( int $form_id, Shedform_Mailer $mailer, string $spam_action, int $submission_id, int $spam_score ): void {
+	if ( Shedform_Settings::get( $form_id, 'gchat_enabled', '0' ) !== '1' ) {
+		return;
+	}
+
+	$webhook = Shedform_Settings::get( $form_id, 'gchat_webhook', '' );
+	if ( empty( $webhook ) ) {
+		return;
+	}
+
+	// hold の場合のみスパム通知フラグを確認（block は通知しない）
+	if ( 'hold' === $spam_action && Shedform_Settings::get( $form_id, 'gchat_notify_spam', '0' ) !== '1' ) {
+		return;
+	}
+
+	$body_template = Shedform_Settings::get( $form_id, 'gchat_body', '' );
+	if ( empty( $body_template ) ) {
+		$body_template = shedform_get_default_gchat_body();
+	}
+
+	// submission_id をメーラーにセット（{submission_url} 生成で使用）
+	if ( $submission_id > 0 ) {
+		$mailer->set_submission_id( $submission_id );
+	}
+
+	// 共通プレースホルダを解決
+	$message = $mailer->replace_variables( $body_template );
+
+	// Google Chat 固有のプレースホルダを解決
+	$status_label   = 'hold' === $spam_action ? __( 'スパム（保留）', 'shed-form' ) : __( '通常', 'shed-form' );
+	$submission_url = $submission_id > 0
+		? wp_nonce_url(
+			admin_url( 'admin.php?page=shedform-submissions&action=view&id=' . $submission_id ),
+			'shedform_view_' . $submission_id
+		)
+		: admin_url( 'admin.php?page=shedform-submissions' );
+
+	$message = str_replace(
+		array( '{form_name}', '{status}', '{submission_url}', '{spam_score}' ),
+		array( shedform_get_form_title( $form_id ), $status_label, $submission_url, (string) $spam_score ),
+		$message
+	);
+
+	$response = wp_remote_post(
+		$webhook,
+		array(
+			'headers' => array( 'Content-Type' => 'application/json; charset=utf-8' ),
+			'body'    => wp_json_encode( array( 'text' => $message ) ),
+			'timeout' => 10,
+		)
+	);
+
+	if ( is_wp_error( $response ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+		error_log( '[Shed Form] Google Chat 通知の送信に失敗: ' . $response->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+	}
 }
 
 /**

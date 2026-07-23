@@ -70,6 +70,7 @@
         shedform_admin_init_expiry_toggle();
         shedform_admin_init_unsaved_warning();
         shedform_admin_init_ajax_test();
+        shedform_admin_init_gchat_test();
     });
 
     /* -------------------------------------------------------
@@ -1148,7 +1149,8 @@
                 'admin_email_from_name', 'admin_email_from_email',
                 'admin_email_reply_to', 'admin_email_subject', 'admin_email_body',
                 'reply_email_to', 'reply_email_cc', 'reply_email_bcc',
-                'reply_email_reply_to', 'reply_email_subject', 'reply_email_body'
+                'reply_email_reply_to', 'reply_email_subject', 'reply_email_body',
+                'gchat_webhook', 'gchat_body'
             ];
             data.mail = {};
             mailKeys.forEach(function (key) {
@@ -1156,11 +1158,15 @@
                 if (el) data.mail[key] = el.value;
             });
 
-            // メール送信ON/OFFトグル
-            var adminToggle = document.getElementById('shedform_admin_mail_enabled');
-            var replyToggle = document.getElementById('shedform_reply_mail_enabled');
-            data.mail.admin_mail_enabled = adminToggle && adminToggle.checked ? '1' : '0';
-            data.mail.reply_mail_enabled = replyToggle && replyToggle.checked ? '1' : '0';
+            // トグル（要素が存在する場合のみ送信）
+            var adminToggle      = document.getElementById('shedform_admin_mail_enabled');
+            var replyToggle      = document.getElementById('shedform_reply_mail_enabled');
+            var gchatToggle      = document.getElementById('shedform_gchat_enabled');
+            var gchatSpamToggle  = document.getElementById('shedform_gchat_notify_spam');
+            if (adminToggle)     data.mail.admin_mail_enabled  = adminToggle.checked     ? '1' : '0';
+            if (replyToggle)     data.mail.reply_mail_enabled  = replyToggle.checked     ? '1' : '0';
+            if (gchatToggle)     data.mail.gchat_enabled       = gchatToggle.checked     ? '1' : '0';
+            if (gchatSpamToggle) data.mail.gchat_notify_spam   = gchatSpamToggle.checked ? '1' : '0';
 
             shedform_admin_ajax('shedform_save_mail_settings', data, function (json) {
                 shedform_show_save_result(btn, json.success);
@@ -2686,6 +2692,49 @@
                 } else {
                     result.textContent = e.message || shedformAdmin.i18n.ajax_test_error;
                 }
+                result.style.color = '#d63638';
+            });
+        });
+    }
+
+    /* -------------------------------------------------------
+     * Google Chat テスト送信
+     * ------------------------------------------------------- */
+    function shedform_admin_init_gchat_test() {
+        var btn    = document.getElementById('shedform-gchat-test-btn');
+        var result = document.getElementById('shedform-gchat-test-result');
+        if (!btn || !result) return;
+
+        btn.addEventListener('click', function () {
+            var webhookEl = document.getElementById('shedform-gchat-webhook');
+            var bodyEl    = document.getElementById('shedform-gchat-body');
+            if (!webhookEl) return;
+
+            btn.disabled = true;
+            result.textContent = shedformAdmin.i18n.gchat_test_sending;
+            result.style.color = '#666';
+
+            var params = new URLSearchParams();
+            params.append('action', 'shedform_test_gchat');
+            params.append('nonce', shedformAdmin.nonce);
+            params.append('gchat_webhook', webhookEl.value);
+            params.append('gchat_body', bodyEl ? bodyEl.value : '');
+
+            fetch(shedformAdmin.ajax_url, { method: 'POST', body: params })
+            .then(function (res) { return res.json(); })
+            .then(function (json) {
+                btn.disabled = false;
+                if (json && json.success) {
+                    result.textContent = json.data || shedformAdmin.i18n.saved;
+                    result.style.color = '#008a00';
+                } else {
+                    result.textContent = json.data || shedformAdmin.i18n.error;
+                    result.style.color = '#d63638';
+                }
+            })
+            .catch(function () {
+                btn.disabled = false;
+                result.textContent = shedformAdmin.i18n.error;
                 result.style.color = '#d63638';
             });
         });

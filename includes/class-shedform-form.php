@@ -372,6 +372,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 					'score'   => $spam_score,
 					'reasons' => $spam_reasons,
 				) );
+				shedform_send_gchat_notification( $form_id, $mailer, 'hold', $submission_id, $spam_score );
 				self::render_complete( $form_id, $complete_msg );
 				return;
 			}
@@ -392,6 +393,8 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 					error_log( '[Shed Form] 自動返信メールの送信に失敗しました。form_id: ' . $form_id ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				}
 			}
+
+			shedform_send_gchat_notification( $form_id, $mailer, 'allow', $submission_id, $spam_score );
 
 			// メール送信完了後にアップロードファイルを削除
 			shedform_cleanup_uploaded_files( $values, $fields );

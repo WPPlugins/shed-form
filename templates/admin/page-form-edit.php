@@ -71,6 +71,10 @@ $column_counts = array(
 		   class="nav-tab <?php echo 'mail' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
 			<?php esc_html_e( 'メール設定', 'shed-form' ); ?>
 		</a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form_id . '&tab=notify' ) ); ?>"
+		   class="nav-tab <?php echo 'notify' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
+			<?php esc_html_e( '通知', 'shed-form' ); ?>
+		</a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . (int) $form_id . '&tab=settings' ) ); ?>"
 		   class="nav-tab <?php echo 'settings' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
 			<?php esc_html_e( '基本設定', 'shed-form' ); ?>
@@ -522,6 +526,85 @@ $column_counts = array(
 		<p class="description">
 			<?php esc_html_e( '利用可能なテンプレート変数:', 'shed-form' ); ?>
 			<code>{site_name}</code>, <code>{site_url}</code>, <code>{domain}</code>, <code>{date}</code>, <code>{serial}</code>, <code>{all_fields}</code>, <code>{shedform_name}</code>, <code>{shedform_email}</code>
+		</p>
+
+		<p>
+			<button type="button" class="button button-primary shedform-save-mail-btn"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
+			<span class="shedform-save-result-msg"></span>
+		</p>
+	</div>
+
+	<?php elseif ( 'notify' === $active_tab ) : ?>
+	<!-- ==============================
+	     Tab: 通知
+	     ============================== -->
+	<div class="shedform-tab-content" id="shedform-tab-notify">
+		<p style="margin-bottom:12px;">
+			<button type="button" class="button button-primary shedform-save-mail-btn"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
+			<span class="shedform-save-result-msg"></span>
+		</p>
+		<div id="shedform-mail-message" class="notice" style="display:none;"></div>
+
+		<!-- Google Chat 通知 -->
+		<div class="postbox">
+			<div class="postbox-header">
+				<div class="shedform-mail-section-header">
+					<h2><?php esc_html_e( 'Google Chat 通知', 'shed-form' ); ?></h2>
+					<label class="shedform-toggle">
+						<input type="hidden" name="gchat_enabled" value="0">
+						<input
+							type="checkbox"
+							name="gchat_enabled"
+							value="1"
+							id="shedform_gchat_enabled"
+							<?php checked( $settings['gchat_enabled'] ?? '0', '1' ); ?>
+						>
+						<span class="shedform-toggle-label"><?php esc_html_e( '送信する', 'shed-form' ); ?></span>
+					</label>
+				</div>
+			</div>
+			<div class="inside shedform-mail-section-body" id="shedform_gchat_body_wrap">
+				<table class="form-table">
+					<tr>
+						<th><label for="shedform-gchat-webhook"><?php esc_html_e( 'Webhook URL', 'shed-form' ); ?></label></th>
+						<td>
+							<input type="url" id="shedform-gchat-webhook" name="gchat_webhook"
+								value="<?php echo esc_attr( $settings['gchat_webhook'] ?? '' ); ?>"
+								class="large-text"
+								placeholder="https://chat.googleapis.com/v1/spaces/.../messages?key=...">
+							<p class="description"><?php esc_html_e( 'Google Chat スペースの Incoming Webhook URL を入力してください。', 'shed-form' ); ?></p>
+							<p style="margin-top:8px">
+								<button type="button" id="shedform-gchat-test-btn" class="button"><?php esc_html_e( 'テスト送信', 'shed-form' ); ?></button>
+								<span id="shedform-gchat-test-result" style="margin-left:8px;font-size:13px;"></span>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'スパム通知', 'shed-form' ); ?></th>
+						<td>
+							<label>
+								<input type="hidden" name="gchat_notify_spam" value="0">
+								<input type="checkbox" name="gchat_notify_spam" value="1"
+									id="shedform_gchat_notify_spam"
+									<?php checked( $settings['gchat_notify_spam'] ?? '0', '1' ); ?>>
+								<?php esc_html_e( 'スパム（保留）と判定された送信も通知する', 'shed-form' ); ?>
+							</label>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="shedform-gchat-body"><?php esc_html_e( 'メッセージ本文', 'shed-form' ); ?></label></th>
+						<td>
+							<textarea id="shedform-gchat-body" name="gchat_body" rows="10" class="large-text"><?php echo esc_textarea( ! empty( $settings['gchat_body'] ) ? $settings['gchat_body'] : shedform_get_default_gchat_body() ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'メッセージ本文をカスタマイズできます。', 'shed-form' ); ?></p>
+						</td>
+					</tr>
+				</table>
+			</div>
+		</div>
+
+		<p class="description">
+			<?php esc_html_e( '利用可能なテンプレート変数:', 'shed-form' ); ?>
+			<code>{site_name}</code>, <code>{site_url}</code>, <code>{domain}</code>, <code>{date}</code>, <code>{serial}</code>, <code>{all_fields}</code>, <code>{form_name}</code>, <code>{status}</code>, <code>{submission_url}</code>, <code>{spam_score}</code>, <code>{shedform_name}</code>, <code>{shedform_email}</code>
 		</p>
 
 		<p>
@@ -1229,7 +1312,7 @@ $column_counts = array(
 
 	</div><!-- .shedform-edit-settings -->
 
-	<?php if ( 'errors' !== $active_tab ) : ?>
+	<?php if ( 'errors' !== $active_tab && 'notify' !== $active_tab ) : ?>
 	<div class="shedform-resize-handle" id="shedform-resize-handle"></div>
 
 	<div class="shedform-preview-pane" id="shedform-preview-pane">
