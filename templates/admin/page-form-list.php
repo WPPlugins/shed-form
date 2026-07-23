@@ -78,10 +78,31 @@ defined( 'ABSPATH' ) || exit;
 					<td><code>[shedform_form id="<?php echo esc_attr( (int) $form['id'] ); ?>"]</code></td>
 					<td>
 						<?php
-						echo (int) $form['status'] === 1
-							? esc_html__( '有効', 'shed-form' )
-							: esc_html__( '無効', 'shed-form' );
+						$f_status  = (int) $form['status'];
+						$f_expiry  = ( $form['expiry_enabled'] ?? '0' ) === '1';
+						$f_start   = $form['expiry_start'] ?? '';
+						$f_end     = $form['expiry_end'] ?? '';
+						$f_now     = current_time( 'Y-m-d\TH:i' );
+
+						if ( $f_status !== 1 ) :
 						?>
+							<span class="shedform-status-badge shedform-status-disabled"><?php esc_html_e( '無効', 'shed-form' ); ?></span>
+						<?php elseif ( $f_expiry ) :
+							if ( ! empty( $f_start ) && $f_now < $f_start ) : ?>
+								<span class="shedform-status-badge shedform-status-before"><?php esc_html_e( '受付前', 'shed-form' ); ?></span>
+								<br><small><?php echo esc_html( $f_start ); ?> 〜</small>
+							<?php elseif ( ! empty( $f_end ) && $f_now > $f_end ) : ?>
+								<span class="shedform-status-badge shedform-status-closed"><?php esc_html_e( '受付終了', 'shed-form' ); ?></span>
+								<br><small>〜 <?php echo esc_html( $f_end ); ?></small>
+							<?php else : ?>
+								<span class="shedform-status-badge shedform-status-active"><?php esc_html_e( '受付中', 'shed-form' ); ?></span>
+								<?php if ( ! empty( $f_end ) ) : ?>
+									<br><small>〜 <?php echo esc_html( $f_end ); ?></small>
+								<?php endif; ?>
+							<?php endif; ?>
+						<?php else : ?>
+							<span class="shedform-status-badge shedform-status-active"><?php esc_html_e( '有効', 'shed-form' ); ?></span>
+						<?php endif; ?>
 					</td>
 					<td><?php echo esc_html( $form['updated_at'] ); ?></td>
 				</tr>

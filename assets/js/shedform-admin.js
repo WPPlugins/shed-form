@@ -74,6 +74,22 @@
     });
 
     /* -------------------------------------------------------
+     * 保存中オーバーレイ
+     * ------------------------------------------------------- */
+    function shedform_show_saving_overlay() {
+        var overlay = document.getElementById('shedform-saving-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'shedform-saving-overlay';
+            overlay.innerHTML =
+                '<div class="shedform-saving-spinner"></div>' +
+                '<div class="shedform-saving-label">' + (shedformAdmin.i18n.saving || '保存中...') + '</div>';
+            document.body.appendChild(overlay);
+        }
+        overlay.classList.add('is-visible');
+    }
+
+    /* -------------------------------------------------------
      * Form list: toggle new form creation, delete confirmation
      * ------------------------------------------------------- */
     function shedform_admin_init_form_list() {
@@ -139,6 +155,7 @@
                     sort_order: rowCount
                 }, function (json) {
                     if (json.success) {
+                        shedform_show_saving_overlay();
                         window.location.reload();
                     } else {
                         addRowBtn.disabled = false;
@@ -154,6 +171,7 @@
                 var rowId = this.getAttribute('data-row-id');
                 shedform_admin_ajax('shedform_delete_row', { row_id: rowId }, function (json) {
                     if (json.success) {
+                        shedform_show_saving_overlay();
                         window.location.reload();
                     }
                 });
@@ -192,6 +210,7 @@
                     columns: columns
                 }, function (json) {
                     if (json.success) {
+                        shedform_show_saving_overlay();
                         window.location.reload();
                     }
                 });
@@ -538,6 +557,7 @@
                 var data = collectModalData();
                 shedform_admin_ajax('shedform_save_field', data, function (json) {
                     if (json.success) {
+                        shedform_show_saving_overlay();
                         window.location.reload();
                     } else {
                         saveBtn.disabled = false;
@@ -1121,6 +1141,7 @@
                 var fieldId = this.getAttribute('data-field-id');
                 shedform_admin_ajax('shedform_delete_field', { field_id: fieldId }, function (json) {
                     if (json.success) {
+                        shedform_show_saving_overlay();
                         window.location.reload();
                     } else {
                         shedform_admin_show_notice(json.data || shedformAdmin.i18n.error, 'error');
@@ -1204,6 +1225,10 @@
             if (formId) data.form_id = formId.value;
 
             data.settings = {};
+
+            // Form status (有効/無効)
+            var formStatusEl = document.getElementById('shedform-form-status');
+            if (formStatusEl) data.settings.form_status = formStatusEl.checked ? '1' : '0';
 
             // Form title
             var titleEl = document.getElementById('shedform-form-title');

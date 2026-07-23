@@ -624,6 +624,16 @@ $column_counts = array(
 		</p>
 		<table class="form-table">
 			<tr>
+				<th><?php esc_html_e( 'フォーム状態', 'shed-form' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" id="shedform-form-status" name="form_status" value="1" <?php checked( (int) $form['status'], 1 ); ?>>
+						<?php esc_html_e( 'このフォームを有効にする', 'shed-form' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'チェックを外すとフォームが表示されなくなります。', 'shed-form' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th><label for="shedform-form-title"><?php esc_html_e( 'フォームタイトル', 'shed-form' ); ?></label></th>
 				<td><input type="text" id="shedform-form-title" name="form_title" value="<?php echo esc_attr( $form['title'] ); ?>" class="regular-text"></td>
 			</tr>

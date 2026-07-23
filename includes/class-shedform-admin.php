@@ -193,6 +193,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					'ajax_test_blocked'    => __( '❌ HTTP {status}（admin-ajax.php がブロックされています）', 'shed-form' ),
 					'ajax_test_error'      => __( '❌ 通信エラー（admin-ajax.php がブロックされている可能性があります）', 'shed-form' ),
 					'gchat_test_sending'   => __( '送信中...', 'shed-form' ),
+					'saving'               => __( '保存中...', 'shed-form' ),
 				),
 			) );
 
@@ -234,6 +235,12 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 
 			// Default: show list.
 			$forms = Shedform_Form_Manager::get_all();
+			foreach ( $forms as &$f ) {
+				$f['expiry_enabled'] = Shedform_Settings::get( (int) $f['id'], 'expiry_enabled', '0' );
+				$f['expiry_start']   = Shedform_Settings::get( (int) $f['id'], 'expiry_start', '' );
+				$f['expiry_end']     = Shedform_Settings::get( (int) $f['id'], 'expiry_end', '' );
+			}
+			unset( $f );
 			include SHEDFORM_DIR . 'templates/admin/page-form-list.php';
 		}
 
@@ -528,10 +535,15 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$form_id  = absint( $_POST['form_id'] ?? 0 );
 			$settings = wp_unslash( $_POST['settings'] ?? array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- array values sanitized per-key in the loops below
 
-			// Update form title.
+			// Update form title and status.
 			if ( isset( $settings['title'] ) ) {
 				Shedform_Form_Manager::update( $form_id, array(
 					'title' => sanitize_text_field( $settings['title'] ),
+				) );
+			}
+			if ( isset( $settings['form_status'] ) ) {
+				Shedform_Form_Manager::update( $form_id, array(
+					'status' => absint( $settings['form_status'] ) === 1 ? 1 : 0,
 				) );
 			}
 
