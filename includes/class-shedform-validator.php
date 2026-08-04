@@ -45,13 +45,18 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 		 * @param array $posted_values サニタイズ済み field_key => 値
 		 * @return array エラー配列（field_key => メッセージ、空配列 = エラーなし）
 		 */
-		public static function validate( int $form_id, array $fields, array $posted_values ): array {
+		public static function validate( int $form_id, array $fields, array $posted_values, array $hidden_keys = [] ): array {
 			$errors = [];
 
 			foreach ( $fields as $field ) {
 				$key = $field['field_key'];
 
-				// POSTに存在しないフィールドはスキップ（条件分岐で無効化されたフィールド）
+				// 条件分岐で非表示のフィールドはバリデーションしない
+				if ( in_array( $key, $hidden_keys, true ) ) {
+					continue;
+				}
+
+				// POSTに存在しないフィールドはスキップ
 				if ( ! array_key_exists( $key, $posted_values ) ) {
 					continue;
 				}

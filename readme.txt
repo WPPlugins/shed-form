@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.10.3
+Stable tag: 1.12.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,27 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.12.3 =
+* Tweak: Raised the default spam hold threshold from 30 to 45 to reduce false positives on legitimate submissions.
+
+= 1.12.2 =
+* Fixed: Fields set to "initially hidden" were incorrectly shown or appeared grayed out on the front-end form. Initial visibility is now derived automatically from the trigger field's condition rules ("show when" targets start hidden; "hide when" targets start visible). PHP no longer sets the `disabled` attribute on inputs — the JavaScript handler manages both `display` and `disabled` state on page load, eliminating the conflict between server-rendered state and client-side evaluation.
+* Fixed: Fields placed in the same row (multiple columns) were not hidden on page load even when configured as "initially hidden". The table, DL, and inline layouts now attach `data-shedform-field` and `display:none` to each individual column wrapper when multiple fields share a row, allowing the JavaScript handler to control per-field visibility independently.
+* Fixed: Conditional fields were hidden again after navigating Input → Confirmation → Back. PHP now evaluates the trigger field's current value (from the session) to determine the correct initial visibility, so fields that were visible before the confirmation screen remain visible when returning to the input step.
+
+= 1.12.1 =
+* Added: Field conditional visibility — configure show/hide rules on select, radio, and checkbox fields. When a visitor's selection matches a rule, dependent fields appear or disappear in real time. Hidden fields are excluded from validation, confirmation, email, and database storage. The admin UI uses dropdowns and checkboxes for rule setup, requiring no knowledge of internal field keys or option values.
+
+= 1.12.0 =
+* Added: LINE notification support per form — configure a Messaging API channel access token and user ID, customize the message body with template variables, and use the test-send button to verify the setup before going live.
+
+= 1.11.0 =
+* Added: Security tab — Turnstile, spam scoring, rate limit, blocked phrases/IPs, domain block, and company block settings are now grouped in a dedicated "Security" tab.
+* Added: Form duplication — duplicate a form with all its fields, rows, and settings from the form list. The copy is created as inactive to prevent accidental publishing.
+* Added: Domain block — block or score-add submissions whose email domain matches a per-form blocklist.
+* Added: Company name block — block or score-add submissions whose specified field value partially matches a per-form blocklist.
+* Fixed: Expiry messages no longer render an empty wrapper div when the message text is blank.
 
 = 1.10.3 =
 * Added: Form status toggle (enable/disable) in the basic settings tab — disabled forms are hidden from the front end.

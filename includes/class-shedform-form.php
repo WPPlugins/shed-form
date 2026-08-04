@@ -117,11 +117,13 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			$now = current_time( 'Y-m-d\TH:i' );
 
 			if ( ! empty( $settings['expiry_start'] ) && $now < $settings['expiry_start'] ) {
-				return '<div class="shedform-expiry-message">' . wp_kses_post( $settings['expiry_before_message'] ?? '' ) . '</div>';
+				$msg = trim( wp_kses_post( $settings['expiry_before_message'] ?? '' ) );
+				return '' !== $msg ? '<div class="shedform-expiry-message">' . $msg . '</div>' : '';
 			}
 
 			if ( ! empty( $settings['expiry_end'] ) && $now > $settings['expiry_end'] ) {
-				return '<div class="shedform-expiry-message">' . wp_kses_post( $settings['expiry_after_message'] ?? '' ) . '</div>';
+				$msg = trim( wp_kses_post( $settings['expiry_after_message'] ?? '' ) );
+				return '' !== $msg ? '<div class="shedform-expiry-message">' . $msg . '</div>' : '';
 			}
 
 			return '';
@@ -157,7 +159,10 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			$data = self::sanitize_input( $fields );
 
-			$errors = Shedform_Validator::validate( $form_id, $fields, $data );
+			// 条件分岐で非表示のフィールドを特定
+			$hidden_keys = shedform_evaluate_hidden_field_keys( $fields, $data );
+
+			$errors = Shedform_Validator::validate( $form_id, $fields, $data, $hidden_keys );
 
 			// Turnstile 検証（同一リクエスト内での重複検証を防止）
 			if ( shedform_turnstile_enabled( $form_id ) ) {
@@ -199,6 +204,11 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			}
 
 			$data = self::normalize_values( $fields, $data );
+
+			// 非表示フィールドの値をセッションデータから除外（確認画面・メール・DB保存に含めない）
+			foreach ( $hidden_keys as $hk ) {
+				unset( $data[ $hk ] );
+			}
 
 			// ファイルアップロード処理
 			$uploaded_files = shedform_handle_file_uploads( $fields );
@@ -373,6 +383,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 					'reasons' => $spam_reasons,
 				) );
 				shedform_send_gchat_notification( $form_id, $mailer, 'hold', $submission_id, $spam_score );
+				shedform_send_line_notification( $form_id, $mailer, 'hold', $submission_id, $spam_score );
 				self::render_complete( $form_id, $complete_msg );
 				return;
 			}
@@ -395,6 +406,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			}
 
 			shedform_send_gchat_notification( $form_id, $mailer, 'allow', $submission_id, $spam_score );
+			shedform_send_line_notification( $form_id, $mailer, 'allow', $submission_id, $spam_score );
 
 			// メール送信完了後にアップロードファイルを削除
 			shedform_cleanup_uploaded_files( $values, $fields );

@@ -13,7 +13,9 @@
     }
 
     var shedform_preview_debounced;
-    var shedform_preserved_conditions = null;
+    var shedform_preserved_conditions    = null;
+    var shedform_current_field_options   = [];
+    var shedform_current_trigger_key     = '';
 
     /**
      * wp_editor (TinyMCE) またはプレーンtextareaからコンテンツを取得するヘルパー
@@ -71,6 +73,7 @@
         shedform_admin_init_unsaved_warning();
         shedform_admin_init_ajax_test();
         shedform_admin_init_gchat_test();
+        shedform_admin_init_line_test();
     });
 
     /* -------------------------------------------------------
@@ -450,7 +453,9 @@
         // Clear condition fields
         var condDefault = document.getElementById('shedform-modal-condition-default');
         if (condDefault) condDefault.value = '';
-        shedform_preserved_conditions = null;
+        shedform_preserved_conditions  = null;
+        shedform_current_field_options = [];
+        shedform_current_trigger_key   = '';
         var condList = document.getElementById('shedform-conditions-list');
         if (condList) condList.innerHTML = '';
 
@@ -537,7 +542,7 @@
         var addCondBtn = document.getElementById('shedform-add-condition-btn');
         if (addCondBtn) {
             addCondBtn.addEventListener('click', function () {
-                shedform_add_condition_row('', 'show', '');
+                shedform_add_condition_row('', 'show', []);
             });
         }
 
@@ -669,14 +674,25 @@
             var condList = document.getElementById('shedform-conditions-list');
             if (condList) condList.innerHTML = '';
 
-            if (triggerTypes.indexOf(f.field_type) !== -1 && Array.isArray(extrasObj.conditions)) {
-                extrasObj.conditions.forEach(function (cond) {
-                    var targetsStr = Array.isArray(cond.targets) ? cond.targets.join(', ') : '';
-                    shedform_add_condition_row(cond.trigger_value || '', cond.action || 'show', targetsStr);
-                });
+            if (triggerTypes.indexOf(f.field_type) !== -1) {
+                // Set current field context for condition row UI
+                shedform_current_trigger_key   = f.field_key || '';
+                shedform_current_field_options  = [];
+                var fOpts = f.options;
+                if (typeof fOpts === 'string') { try { fOpts = JSON.parse(fOpts); } catch(e) { fOpts = []; } }
+                if (Array.isArray(fOpts)) { shedform_current_field_options = fOpts; }
+
+                if (Array.isArray(extrasObj.conditions)) {
+                    extrasObj.conditions.forEach(function (cond) {
+                        var targetArr = Array.isArray(cond.targets) ? cond.targets : [];
+                        shedform_add_condition_row(cond.trigger_value || '', cond.action || 'show', targetArr);
+                    });
+                }
                 shedform_preserved_conditions = null;
             } else {
-                shedform_preserved_conditions = extrasObj.conditions || null;
+                shedform_current_field_options = [];
+                shedform_current_trigger_key   = '';
+                shedform_preserved_conditions  = extrasObj.conditions || null;
             }
         }
     }
@@ -1053,52 +1069,108 @@
     /* -------------------------------------------------------
      * Condition row management for trigger fields
      * ------------------------------------------------------- */
-    function shedform_add_condition_row(triggerValue, action, targetsStr) {
+
+    // Returns option array for the currently open trigger field.
+    // Falls back to parsing the options textarea for unsaved new fields.
+    function shedform_get_current_options() {
+        if (shedform_current_field_options.length > 0) {
+            return shedform_current_field_options;
+        }
+        var optionsEl = document.getElementById('shedform-modal-options');
+        if (!optionsEl) return [];
+        var opts = [];
+        optionsEl.value.split('\n').forEach(function(line) {
+            line = line.trim();
+            if (!line) return;
+            var parts = line.split('|');
+            var label = parts[0].trim();
+            var value = parts.length > 1 ? parts[1].trim() : label;
+            if (label) opts.push({ label: label, value: value });
+        });
+        return opts;
+    }
+
+    // targetKeys: array of field_key strings (empty array for a new row)
+    function shedform_add_condition_row(triggerValue, action, targetKeys) {
         var container = document.getElementById('shedform-conditions-list');
         if (!container) return;
 
         var item = document.createElement('div');
         item.className = 'shedform-condition-item';
-        item.style.cssText = 'display:flex; gap:6px; align-items:center; margin-bottom:6px;';
+        item.style.cssText = 'display:flex; gap:8px; align-items:flex-start; margin-bottom:8px; flex-wrap:wrap;';
 
-        // Trigger value input
-        var valueInput = document.createElement('input');
-        valueInput.type = 'text';
-        valueInput.className = 'shedform-condition-trigger-value';
-        valueInput.placeholder = '値';
-        valueInput.style.width = '100px';
-        valueInput.value = triggerValue || '';
-        item.appendChild(valueInput);
+        // Trigger value: dropdown from field options
+        var opts = shedform_get_current_options();
+        var valueSelect = document.createElement('select');
+        valueSelect.className = 'shedform-condition-trigger-value';
+        var emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '値を選択';
+        valueSelect.appendChild(emptyOpt);
+        opts.forEach(function(opt) {
+            var o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.label !== opt.value ? opt.label + ' (' + opt.value + ')' : opt.label;
+            if (opt.value === triggerValue) o.selected = true;
+            valueSelect.appendChild(o);
+        });
+        item.appendChild(valueSelect);
 
         // Action select
         var actionSelect = document.createElement('select');
         actionSelect.className = 'shedform-condition-action';
-        var showOpt = document.createElement('option');
-        showOpt.value = 'show';
-        showOpt.textContent = '表示';
-        if (action === 'show') showOpt.selected = true;
-        actionSelect.appendChild(showOpt);
-        var hideOpt = document.createElement('option');
-        hideOpt.value = 'hide';
-        hideOpt.textContent = '非表示';
-        if (action === 'hide') hideOpt.selected = true;
-        actionSelect.appendChild(hideOpt);
+        [['show', 'のとき表示'], ['hide', 'のとき非表示']].forEach(function(pair) {
+            var o = document.createElement('option');
+            o.value = pair[0];
+            o.textContent = pair[1];
+            if (pair[0] === action) o.selected = true;
+            actionSelect.appendChild(o);
+        });
         item.appendChild(actionSelect);
 
-        // Targets input
-        var targetsInput = document.createElement('input');
-        targetsInput.type = 'text';
-        targetsInput.className = 'shedform-condition-targets';
-        targetsInput.placeholder = '対象フィールドキー（カンマ区切り）';
-        targetsInput.style.width = '200px';
-        targetsInput.value = targetsStr || '';
-        item.appendChild(targetsInput);
+        // Targets: checkbox list built from DOM field cards
+        var targetsWrap = document.createElement('div');
+        targetsWrap.className = 'shedform-condition-targets';
+        targetsWrap.style.cssText = 'display:flex; flex-direction:column; gap:3px; max-height:100px; overflow-y:auto; border:1px solid #ddd; border-radius:3px; padding:4px 8px; min-width:180px; background:#fff;';
+
+        var triggerKey = shedform_current_trigger_key;
+        var allFields = [];
+        document.querySelectorAll('.shedform-edit-field').forEach(function(btn) {
+            try {
+                var fd = JSON.parse(btn.getAttribute('data-field') || '{}');
+                if (fd.field_key && fd.field_key !== triggerKey) {
+                    allFields.push({ field_key: fd.field_key, label: fd.label || fd.field_key });
+                }
+            } catch(e) {}
+        });
+
+        if (allFields.length === 0) {
+            var noMsg = document.createElement('span');
+            noMsg.style.cssText = 'font-size:11px; color:#888;';
+            noMsg.textContent = '対象フィールドがありません';
+            targetsWrap.appendChild(noMsg);
+        } else {
+            allFields.forEach(function(fld) {
+                var lbl = document.createElement('label');
+                lbl.style.cssText = 'display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer; white-space:nowrap;';
+                var cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.value = fld.field_key;
+                cb.className = 'shedform-condition-target-cb';
+                if (Array.isArray(targetKeys) && targetKeys.indexOf(fld.field_key) !== -1) cb.checked = true;
+                lbl.appendChild(cb);
+                lbl.appendChild(document.createTextNode(fld.label + ' (' + fld.field_key + ')'));
+                targetsWrap.appendChild(lbl);
+            });
+        }
+        item.appendChild(targetsWrap);
 
         // Delete button
         var delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'button button-small';
         delBtn.textContent = '削除';
+        delBtn.style.marginTop = '2px';
         delBtn.addEventListener('click', function () { item.remove(); });
         item.appendChild(delBtn);
 
@@ -1111,14 +1183,14 @@
         items.forEach(function (item) {
             var triggerValue = item.querySelector('.shedform-condition-trigger-value');
             var action = item.querySelector('.shedform-condition-action');
-            var targets = item.querySelector('.shedform-condition-targets');
-            if (!triggerValue || !action || !targets) return;
+            var targetCbs = item.querySelectorAll('.shedform-condition-target-cb:checked');
+            if (!triggerValue || !action) return;
 
             var tv = triggerValue.value.trim();
-            var tg = targets.value.trim();
-            if (!tv || !tg) return;
+            if (!tv) return;
 
-            var targetKeys = tg.split(',').map(function (k) { return k.trim(); }).filter(function (k) { return k; });
+            var targetKeys = [];
+            targetCbs.forEach(function(cb) { if (cb.value) targetKeys.push(cb.value); });
             if (targetKeys.length === 0) return;
 
             conditions.push({
@@ -1171,7 +1243,8 @@
                 'admin_email_reply_to', 'admin_email_subject', 'admin_email_body',
                 'reply_email_to', 'reply_email_cc', 'reply_email_bcc',
                 'reply_email_reply_to', 'reply_email_subject', 'reply_email_body',
-                'gchat_webhook', 'gchat_body'
+                'gchat_webhook', 'gchat_body',
+                'line_channel_token', 'line_user_id', 'line_body'
             ];
             data.mail = {};
             mailKeys.forEach(function (key) {
@@ -1184,10 +1257,14 @@
             var replyToggle      = document.getElementById('shedform_reply_mail_enabled');
             var gchatToggle      = document.getElementById('shedform_gchat_enabled');
             var gchatSpamToggle  = document.getElementById('shedform_gchat_notify_spam');
+            var lineToggle       = document.getElementById('shedform_line_enabled');
+            var lineSpamToggle   = document.getElementById('shedform_line_notify_spam');
             if (adminToggle)     data.mail.admin_mail_enabled  = adminToggle.checked     ? '1' : '0';
             if (replyToggle)     data.mail.reply_mail_enabled  = replyToggle.checked     ? '1' : '0';
             if (gchatToggle)     data.mail.gchat_enabled       = gchatToggle.checked     ? '1' : '0';
             if (gchatSpamToggle) data.mail.gchat_notify_spam   = gchatSpamToggle.checked ? '1' : '0';
+            if (lineToggle)      data.mail.line_enabled        = lineToggle.checked      ? '1' : '0';
+            if (lineSpamToggle)  data.mail.line_notify_spam    = lineSpamToggle.checked  ? '1' : '0';
 
             shedform_admin_ajax('shedform_save_mail_settings', data, function (json) {
                 shedform_show_save_result(btn, json.success);
@@ -1341,6 +1418,28 @@
             // Security: Blocked IPs (textarea, keep as-is comma-separated)
             var blockedIpsEl = document.getElementById('shedform-blocked-ips');
             if (blockedIpsEl) data.settings.blocked_ips = blockedIpsEl.value;
+
+            // Security: Domain block
+            var domainBlockEnabled = document.getElementById('shedform-domain-block-enabled');
+            if (domainBlockEnabled) data.settings.domain_block_enabled = domainBlockEnabled.checked ? '1' : '0';
+            var domainBlockAction = document.getElementById('shedform-domain-block-action');
+            if (domainBlockAction) data.settings.domain_block_action = domainBlockAction.value;
+            var domainBlockScore = document.getElementById('shedform-domain-block-score');
+            if (domainBlockScore) data.settings.domain_block_score = domainBlockScore.value;
+            var domainBlockList = document.getElementById('shedform-domain-block-list');
+            if (domainBlockList) data.settings.domain_block_list = domainBlockList.value;
+
+            // Security: Company block
+            var companyBlockEnabled = document.getElementById('shedform-company-block-enabled');
+            if (companyBlockEnabled) data.settings.company_block_enabled = companyBlockEnabled.checked ? '1' : '0';
+            var companyBlockFieldKey = document.getElementById('shedform-company-block-field-key');
+            if (companyBlockFieldKey) data.settings.company_block_field_key = companyBlockFieldKey.value;
+            var companyBlockAction = document.getElementById('shedform-company-block-action');
+            if (companyBlockAction) data.settings.company_block_action = companyBlockAction.value;
+            var companyBlockScore = document.getElementById('shedform-company-block-score');
+            if (companyBlockScore) data.settings.company_block_score = companyBlockScore.value;
+            var companyBlockList = document.getElementById('shedform-company-block-list');
+            if (companyBlockList) data.settings.company_block_list = companyBlockList.value;
 
             // Color settings
             ['color_label_bg', 'color_label_text', 'color_border',
@@ -2744,6 +2843,51 @@
             params.append('nonce', shedformAdmin.nonce);
             params.append('gchat_webhook', webhookEl.value);
             params.append('gchat_body', bodyEl ? bodyEl.value : '');
+
+            fetch(shedformAdmin.ajax_url, { method: 'POST', body: params })
+            .then(function (res) { return res.json(); })
+            .then(function (json) {
+                btn.disabled = false;
+                if (json && json.success) {
+                    result.textContent = json.data || shedformAdmin.i18n.saved;
+                    result.style.color = '#008a00';
+                } else {
+                    result.textContent = json.data || shedformAdmin.i18n.error;
+                    result.style.color = '#d63638';
+                }
+            })
+            .catch(function () {
+                btn.disabled = false;
+                result.textContent = shedformAdmin.i18n.error;
+                result.style.color = '#d63638';
+            });
+        });
+    }
+
+    /* -------------------------------------------------------
+     * LINE テスト送信
+     * ------------------------------------------------------- */
+    function shedform_admin_init_line_test() {
+        var btn    = document.getElementById('shedform-line-test-btn');
+        var result = document.getElementById('shedform-line-test-result');
+        if (!btn || !result) return;
+
+        btn.addEventListener('click', function () {
+            var tokenEl  = document.getElementById('shedform-line-channel-token');
+            var userIdEl = document.getElementById('shedform-line-user-id');
+            var bodyEl   = document.getElementById('shedform-line-body');
+            if (!tokenEl || !userIdEl) return;
+
+            btn.disabled = true;
+            result.textContent = shedformAdmin.i18n.line_test_sending;
+            result.style.color = '#666';
+
+            var params = new URLSearchParams();
+            params.append('action', 'shedform_test_line');
+            params.append('nonce', shedformAdmin.nonce);
+            params.append('line_channel_token', tokenEl.value);
+            params.append('line_user_id', userIdEl.value);
+            params.append('line_body', bodyEl ? bodyEl.value : '');
 
             fetch(shedformAdmin.ajax_url, { method: 'POST', body: params })
             .then(function (res) { return res.json(); })

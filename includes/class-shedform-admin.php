@@ -41,6 +41,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			add_action( 'wp_ajax_shedform_fetch_cloud_phrases', array( self::class, 'ajax_fetch_cloud_phrases' ) );
 			add_action( 'wp_ajax_shedform_connectivity_test', array( self::class, 'ajax_connectivity_test' ) );
 			add_action( 'wp_ajax_shedform_test_gchat', array( self::class, 'ajax_test_gchat' ) );
+			add_action( 'wp_ajax_shedform_test_line', array( self::class, 'ajax_test_line' ) );
 
 			// CSV export
 			add_action( 'admin_post_shedform_export_csv', array( self::class, 'handle_export_csv' ) );
@@ -98,6 +99,20 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 
 				Shedform_Form_Manager::delete( $form_id );
 				wp_safe_redirect( admin_url( 'admin.php?page=shedform-forms' ) );
+				exit;
+			}
+
+			// Handle duplicate form.
+			if ( isset( $_GET['action'] ) && 'duplicate' === $_GET['action'] && isset( $_GET['form_id'] ) ) {
+				$form_id = absint( $_GET['form_id'] );
+				check_admin_referer( 'shedform_duplicate_form_' . $form_id );
+
+				$new_form_id = Shedform_Form_Manager::duplicate( $form_id );
+				if ( $new_form_id ) {
+					wp_safe_redirect( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . $new_form_id . '&duplicated=1' ) );
+				} else {
+					wp_safe_redirect( admin_url( 'admin.php?page=shedform-forms' ) );
+				}
 				exit;
 			}
 		}
@@ -193,6 +208,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					'ajax_test_blocked'    => __( '❌ HTTP {status}（admin-ajax.php がブロックされています）', 'shed-form' ),
 					'ajax_test_error'      => __( '❌ 通信エラー（admin-ajax.php がブロックされている可能性があります）', 'shed-form' ),
 					'gchat_test_sending'   => __( '送信中...', 'shed-form' ),
+				'line_test_sending'    => __( '送信中...', 'shed-form' ),
 					'saving'               => __( '保存中...', 'shed-form' ),
 				),
 			) );
@@ -445,8 +461,40 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					if ( ! preg_match( '/^[a-zA-Z_][a-zA-Z0-9_]*$/', $ek ) ) {
 						wp_send_json_error( __( 'extras に不正なキーが含まれています。', 'shed-form' ) );
 					}
-					// _url 末尾のキーは URL サニタイズ、それ以外はテキストサニタイズ
-					if ( str_ends_with( $ek, '_url' ) ) {
+
+					if ( 'conditions' === $ek && is_array( $ev ) ) {
+						// 条件分岐ルール配列: 各要素を個別サニタイズ
+						$clean_conds = array();
+						foreach ( $ev as $cond ) {
+							if ( ! is_array( $cond ) ) {
+								continue;
+							}
+							$action = sanitize_key( $cond['action'] ?? 'show' );
+							if ( ! in_array( $action, array( 'show', 'hide' ), true ) ) {
+								$action = 'show';
+							}
+							$targets = array_values( array_filter(
+								array_map( 'sanitize_key', (array) ( $cond['targets'] ?? array() ) )
+							) );
+							$trigger_value = sanitize_text_field( (string) ( $cond['trigger_value'] ?? '' ) );
+							if ( '' === $trigger_value || empty( $targets ) ) {
+								continue;
+							}
+							$clean_conds[] = array(
+								'trigger_value' => $trigger_value,
+								'action'        => $action,
+								'targets'       => $targets,
+							);
+						}
+						$extras_clean[ $ek ] = $clean_conds;
+					} elseif ( 'zipcode_targets' === $ek && is_array( $ev ) ) {
+						// 郵便番号ターゲット: 値はフィールドキー
+						$clean_zip = array();
+						foreach ( $ev as $zk => $zv ) {
+							$clean_zip[ sanitize_key( $zk ) ] = sanitize_key( $zv );
+						}
+						$extras_clean[ $ek ] = $clean_zip;
+					} elseif ( str_ends_with( $ek, '_url' ) ) {
 						$extras_clean[ $ek ] = esc_url_raw( (string) $ev );
 					} else {
 						$extras_clean[ $ek ] = sanitize_text_field( (string) $ev );
@@ -569,6 +617,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'rate_limit_enabled', 'rate_limit_count', 'rate_limit_window',
 				'spam_threshold_block', 'spam_threshold_hold',
 				'score_no_japanese', 'score_blocked_phrase', 'score_many_urls', 'score_repeat_ip',
+				'domain_block_enabled', 'domain_block_score', 'domain_block_action',
+				'company_block_enabled', 'company_block_score', 'company_block_action', 'company_block_field_key',
 			);
 			foreach ( $text_keys as $key ) {
 				if ( isset( $settings[ $key ] ) ) {
@@ -625,7 +675,21 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				}
 			}
 
-		// Color settings.
+		// Domain block list (newline-separated textarea → JSON array).
+			if ( isset( $settings['domain_block_list'] ) ) {
+				$lines = array_filter( array_map( 'trim', explode( "\n", $settings['domain_block_list'] ) ) );
+				$clean = array_values( array_map( 'sanitize_text_field', $lines ) );
+				Shedform_Settings::set( $form_id, 'domain_block_list', wp_json_encode( $clean, JSON_UNESCAPED_UNICODE ) );
+			}
+
+			// Company block list (newline-separated textarea → JSON array).
+			if ( isset( $settings['company_block_list'] ) ) {
+				$lines = array_filter( array_map( 'trim', explode( "\n", $settings['company_block_list'] ) ) );
+				$clean = array_values( array_map( 'sanitize_text_field', $lines ) );
+				Shedform_Settings::set( $form_id, 'company_block_list', wp_json_encode( $clean, JSON_UNESCAPED_UNICODE ) );
+			}
+
+			// Color settings.
 		$color_keys = array( 'color_label_bg', 'color_label_text', 'color_border', 'color_required_bg', 'color_required_text', 'color_optional_bg', 'color_optional_text' );
 		foreach ( $color_keys as $key ) {
 			if ( isset( $settings[ $key ] ) ) {
@@ -701,7 +765,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			}
 
 			// Mail toggle ON/OFF (0 or 1).
-			$toggle_keys = array( 'admin_mail_enabled', 'reply_mail_enabled', 'gchat_enabled', 'gchat_notify_spam' );
+			$toggle_keys = array( 'admin_mail_enabled', 'reply_mail_enabled', 'gchat_enabled', 'gchat_notify_spam', 'line_enabled', 'line_notify_spam' );
 			foreach ( $toggle_keys as $key ) {
 				if ( isset( $mail[ $key ] ) ) {
 					Shedform_Settings::set( $form_id, $key, $mail[ $key ] === '1' ? '1' : '0' );
@@ -716,6 +780,17 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			// Google Chat body template.
 			if ( isset( $mail['gchat_body'] ) ) {
 				Shedform_Settings::set( $form_id, 'gchat_body', sanitize_textarea_field( $mail['gchat_body'] ) );
+			}
+
+			// LINE settings.
+			if ( isset( $mail['line_channel_token'] ) ) {
+				Shedform_Settings::set( $form_id, 'line_channel_token', sanitize_text_field( $mail['line_channel_token'] ) );
+			}
+			if ( isset( $mail['line_user_id'] ) ) {
+				Shedform_Settings::set( $form_id, 'line_user_id', sanitize_text_field( $mail['line_user_id'] ) );
+			}
+			if ( isset( $mail['line_body'] ) ) {
+				Shedform_Settings::set( $form_id, 'line_body', sanitize_textarea_field( $mail['line_body'] ) );
 			}
 
 			wp_send_json_success();
@@ -1567,7 +1642,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'score'           => $score,
 				'action'          => shedform_get_spam_action( $form_id, $score ),
 				'hits'            => $hits,
-				'threshold_hold'  => (int) Shedform_Settings::get( $form_id, 'spam_threshold_hold', '30' ),
+				'threshold_hold'  => (int) Shedform_Settings::get( $form_id, 'spam_threshold_hold', '45' ),
 				'threshold_block' => (int) Shedform_Settings::get( $form_id, 'spam_threshold_block', '60' ),
 			] );
 		}
@@ -1723,6 +1798,93 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 						/* translators: %d: HTTP response code */
 						esc_html__( '送信に失敗しました（HTTP %d）。Webhook URL を確認してください。', 'shed-form' ),
 						(int) $code
+					)
+				);
+			}
+		}
+
+		/**
+		 * LINE テスト送信。
+		 */
+		public static function ajax_test_line(): void {
+			check_ajax_referer( 'shedform_admin_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( esc_html__( '権限がありません。', 'shed-form' ), 403 );
+			}
+
+			$token    = sanitize_text_field( wp_unslash( $_POST['line_channel_token'] ?? '' ) );
+			$to       = sanitize_text_field( wp_unslash( $_POST['line_user_id'] ?? '' ) );
+			$body_raw = sanitize_textarea_field( wp_unslash( $_POST['line_body'] ?? '' ) );
+
+			if ( empty( $token ) ) {
+				wp_send_json_error( esc_html__( 'チャンネルアクセストークンが入力されていません。', 'shed-form' ) );
+			}
+			if ( empty( $to ) ) {
+				wp_send_json_error( esc_html__( '送信先ユーザーIDが入力されていません。', 'shed-form' ) );
+			}
+
+			$message = ! empty( $body_raw ) ? $body_raw : shedform_get_default_line_body();
+			$host    = wp_parse_url( home_url(), PHP_URL_HOST );
+
+			$message = str_replace(
+				array( '{site_name}', '{site_url}', '{domain}', '{date}', '{serial}', '{form_name}', '{status}', '{submission_url}', '{all_fields}', '{spam_score}', '{subject}' ),
+				array(
+					get_bloginfo( 'name' ),
+					home_url(),
+					$host ? $host : '',
+					wp_date( 'Y-m-d H:i:s' ),
+					'TEST-000001',
+					__( 'テストフォーム', 'shed-form' ),
+					__( '通常', 'shed-form' ),
+					admin_url( 'admin.php?page=shedform-submissions' ),
+					__( 'お名前: テスト 太郎', 'shed-form' ) . "\n" . __( 'メールアドレス: test@example.com', 'shed-form' ),
+					'0',
+					'',
+				),
+				$message
+			);
+
+			// 未置換のプレースホルダを除去
+			$message = preg_replace( '/\{[a-zA-Z0-9_]+\}/', '', $message );
+
+			/* translators: test prefix prepended to LINE test messages */
+			$prefix   = __( '[テスト送信] ', 'shed-form' );
+			$response = wp_remote_post(
+				'https://api.line.me/v2/bot/message/push',
+				array(
+					'headers' => array(
+						'Content-Type'  => 'application/json; charset=utf-8',
+						'Authorization' => 'Bearer ' . $token,
+					),
+					'body'    => wp_json_encode( array(
+						'to'       => $to,
+						'messages' => array(
+							array( 'type' => 'text', 'text' => $prefix . $message ),
+						),
+					) ),
+					'timeout' => 10,
+				)
+			);
+
+			if ( is_wp_error( $response ) ) {
+				wp_send_json_error( esc_html( $response->get_error_message() ) );
+			}
+
+			$code = wp_remote_retrieve_response_code( $response );
+			if ( $code >= 200 && $code < 300 ) {
+				wp_send_json_success( esc_html__( 'テスト通知を送信しました。', 'shed-form' ) );
+			} else {
+				$body_json = json_decode( wp_remote_retrieve_body( $response ), true );
+				$detail    = is_array( $body_json ) && isset( $body_json['message'] )
+					? $body_json['message']
+					: '';
+				wp_send_json_error(
+					sprintf(
+						/* translators: 1: HTTP response code, 2: error detail */
+						esc_html__( '送信に失敗しました（HTTP %1$d）。%2$s', 'shed-form' ),
+						(int) $code,
+						esc_html( $detail )
 					)
 				);
 			}

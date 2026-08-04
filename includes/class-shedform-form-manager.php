@@ -141,6 +141,120 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 		}
 
 		/**
+		 * Duplicate a form with all its rows, fields, and settings.
+		 *
+		 * @param int $source_form_id Source form ID.
+		 * @return int New form ID, or 0 on failure.
+		 */
+		public static function duplicate( int $source_form_id ): int {
+			global $wpdb;
+
+			$forms_table    = $wpdb->prefix . 'shedform_forms';
+			$rows_table     = $wpdb->prefix . 'shedform_form_rows';
+			$fields_table   = $wpdb->prefix . 'shedform_form_fields';
+			$settings_table = $wpdb->prefix . 'shedform_form_settings';
+
+			$source = $wpdb->get_row(
+				$wpdb->prepare( "SELECT * FROM {$forms_table} WHERE id = %d", $source_form_id ),
+				ARRAY_A
+			);
+			if ( ! $source ) {
+				return 0;
+			}
+
+			// 1. Create new form (status=0 to prevent accidental publishing).
+			$now = current_time( 'mysql' );
+			$wpdb->insert(
+				$forms_table,
+				array(
+					'title'      => $source['title'] . __( '(コピー)', 'shed-form' ),
+					'status'     => 0,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%s', '%d', '%s', '%s' )
+			);
+			$new_form_id = (int) $wpdb->insert_id;
+			if ( ! $new_form_id ) {
+				return 0;
+			}
+
+			// 2. Copy rows and build old→new row_id map.
+			$rows      = $wpdb->get_results(
+				$wpdb->prepare( "SELECT * FROM {$rows_table} WHERE form_id = %d ORDER BY sort_order ASC", $source_form_id ),
+				ARRAY_A
+			);
+			$row_id_map = array();
+			foreach ( $rows as $row ) {
+				$wpdb->insert(
+					$rows_table,
+					array(
+						'form_id'    => $new_form_id,
+						'row_label'  => $row['row_label'],
+						'columns'    => $row['columns'],
+						'sort_order' => $row['sort_order'],
+					),
+					array( '%d', '%s', '%s', '%d' )
+				);
+				$row_id_map[ (int) $row['id'] ] = (int) $wpdb->insert_id;
+			}
+
+			// 3. Copy fields using the row_id map.
+			$fields = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT f.* FROM {$fields_table} f
+					 INNER JOIN {$rows_table} r ON f.row_id = r.id
+					 WHERE r.form_id = %d ORDER BY f.sort_order ASC",
+					$source_form_id
+				),
+				ARRAY_A
+			);
+			foreach ( $fields as $field ) {
+				$new_row_id = $row_id_map[ (int) $field['row_id'] ] ?? 0;
+				if ( ! $new_row_id ) {
+					continue;
+				}
+				$wpdb->insert(
+					$fields_table,
+					array(
+						'form_id'     => $new_form_id,
+						'row_id'      => $new_row_id,
+						'col_index'   => $field['col_index'],
+						'field_key'   => $field['field_key'],
+						'field_type'  => $field['field_type'],
+						'label'       => $field['label'],
+						'placeholder' => $field['placeholder'],
+						'required'    => $field['required'],
+						'options'     => $field['options'],
+						'validation'  => $field['validation'],
+						'extras'      => $field['extras'],
+						'sort_order'  => $field['sort_order'],
+					),
+					array( '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d' )
+				);
+			}
+
+			// 4. Copy settings.
+			$settings = $wpdb->get_results(
+				$wpdb->prepare( "SELECT * FROM {$settings_table} WHERE form_id = %d", $source_form_id ),
+				ARRAY_A
+			);
+			foreach ( $settings as $setting ) {
+				$wpdb->insert(
+					$settings_table,
+					array(
+						'form_id'     => $new_form_id,
+						'setting_key' => $setting['setting_key'],
+						'value'       => $setting['value'],
+					),
+					array( '%d', '%s', '%s' )
+				);
+			}
+
+			return $new_form_id;
+		}
+
+		/**
 		 * Ensure a default form exists. Idempotent.
 		 *
 		 * @return int Form ID of the default (or existing) form.

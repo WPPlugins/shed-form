@@ -67,9 +67,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 	}
 
 	// 条件分岐
-	$condition_default = $extras['condition_default'] ?? '';
-	$is_hidden_default = ( $condition_default === 'hidden' );
-
 	$conditions      = $extras['conditions'] ?? [];
 	$conditions_attr = '';
 	if ( ! empty( $conditions ) ) {
@@ -115,7 +112,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			<?php echo $max_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
 			<?php echo $zipcode_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
 			<?php echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
-			<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 		>
 	<?php elseif ( $type === 'email' ) : ?>
 		<input
@@ -126,7 +122,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			value="<?php echo esc_attr( $val ); ?>"
 			<?php if ( ! empty( $ph ) ) : ?>placeholder="<?php echo esc_attr( $ph ); ?>"<?php endif; ?>
 			<?php echo $max_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
-			<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 		>
 	<?php elseif ( $type === 'textarea' ) : ?>
 		<textarea
@@ -136,7 +131,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			rows="8"
 			<?php if ( ! empty( $ph ) ) : ?>placeholder="<?php echo esc_attr( $ph ); ?>"<?php endif; ?>
 			<?php echo $max_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
-			<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 		><?php echo esc_textarea( $val ); ?></textarea>
 	<?php elseif ( $type === 'select' ) : ?>
 		<select
@@ -144,7 +138,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			name="<?php echo esc_attr( $key ); ?>"
 			class="shedform-input"
 			<?php echo $conditions_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() applied on build ?>
-			<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
 		>
 			<option value=""><?php esc_html_e( '選択してください', 'shed-form' ); ?></option>
 			<?php foreach ( $options as $opt ) : ?>
@@ -162,8 +155,7 @@ function shedform_render_field_input( array $field, array $values, array $errors
 						name="<?php echo esc_attr( $key ); ?>"
 						value="<?php echo esc_attr( $opt['value'] ); ?>"
 						<?php checked( $val, $opt['value'] ); ?>
-						<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
-					>
+								>
 					<?php echo esc_html( $opt['label'] ); ?>
 				</label>
 			<?php endforeach; ?>
@@ -219,7 +211,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 		$max_files = (int) ( $file_extras['max_files'] ?? 3 );
 		$exts      = array_map( fn( $e ) => '.' . ltrim( trim( $e ), '.' ), explode( ',', $allowed ) );
 		$accept    = implode( ',', $exts );
-		$disabled  = $is_hidden_default ? ' disabled' : '';
 		?>
 		<div class="shedform-file-field"
 			data-max-size="<?php echo esc_attr( $max_size ); ?>"
@@ -232,7 +223,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 						<input type="file" name="<?php echo esc_attr( $key ); ?>[]"
 							class="shedform-file-input"
 							accept="<?php echo esc_attr( $accept ); ?>"
-							<?php echo $disabled; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal ' disabled' or '' ?>
 						>
 						<span class="shedform-file-btn"><?php esc_html_e( 'ファイルを選択', 'shed-form' ); ?></span>
 					</label>
@@ -244,7 +234,6 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			<button type="button" class="shedform-file-add" style="display:none"
 				data-accept="<?php echo esc_attr( $accept ); ?>"
 				data-field-key="<?php echo esc_attr( $key ); ?>"
-				<?php echo $disabled; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- literal ' disabled' or '' ?>
 			>&#xFF0B; <?php esc_html_e( 'ファイルを追加', 'shed-form' ); ?></button>
 			<?php endif; ?>
 			<p class="shedform-file-hint"><?php
@@ -274,8 +263,7 @@ function shedform_render_field_input( array $field, array $values, array $errors
 						name="<?php echo esc_attr( $key ); ?>[]"
 						value="<?php echo esc_attr( $opt['value'] ); ?>"
 						<?php checked( in_array( $opt['value'], $checked_values, true ) ); ?>
-						<?php if ( $is_hidden_default ) : ?> disabled<?php endif; ?>
-					>
+								>
 					<?php echo esc_html( $opt['label'] ); ?>
 				</label>
 			<?php endforeach; ?>

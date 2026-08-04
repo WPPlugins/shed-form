@@ -254,6 +254,24 @@
 
 	// 条件分岐
 	function shedform_init_conditions() {
+		// フィールドが属する行を確認し、行内の全フィールドが非表示なら行ごと隠す
+		function updateRowVisibility(fieldWrap) {
+			var row = fieldWrap.closest('.shedform-row');
+			if (!row) return;
+			// row 自身が data-shedform-field を持つ場合（table/DL/inline 単一フィールド行）は不要
+			var siblings = row.querySelectorAll('[data-shedform-field]');
+			if (siblings.length === 0) return;
+			var allHidden = Array.from(siblings).every(function (w) {
+				return w.style.display === 'none';
+			});
+			row.style.display = allHidden ? 'none' : '';
+		}
+
+		// 初回ロード時は PHP がサーバー側で決定した初期表示状態を維持する。
+		// JS は「非表示にする」操作のみ行い「表示する」操作はスキップする。
+		// ユーザーが操作した後は通常通り両方向に切り替える。
+		var initialRenderDone = false;
+
 		document.querySelectorAll('[data-shedform-conditions]').forEach(function (trigger) {
 			var conditions;
 			try {
@@ -299,10 +317,13 @@
 					cond.targets.forEach(function (fieldKey) {
 						var wrap = document.querySelector('[data-shedform-field="' + fieldKey + '"]');
 						if (!wrap) return;
+						// 初回ロード時は表示操作をスキップし PHP の初期状態を維持する
+						if (!initialRenderDone && show) return;
 						wrap.style.display = show ? '' : 'none';
 						wrap.querySelectorAll('input, select, textarea').forEach(function (el) {
 							el.disabled = !show;
 						});
+						updateRowVisibility(wrap);
 					});
 				});
 			};
@@ -316,5 +337,7 @@
 			}
 			handler();
 		});
+
+		initialRenderDone = true;
 	}
 })();

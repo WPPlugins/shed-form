@@ -95,6 +95,45 @@ if ( $shedform_max_w !== '' ) {
 		</div>
 		<?php endif; ?>
 
+		<?php
+		// 条件分岐: 現在の入力値（確認画面から戻った場合はセッション値）に基づいて
+		// 各ターゲットフィールドの初期表示状態を導出する。
+		// 値なし → action='show' ターゲットは非表示、action='hide' ターゲットは表示（初回ロード）
+		// 値あり → 実際の値でマッチング評価（確認画面→戻るで正しく復元）
+		$_sf_condition_state = []; // field_key => true（非表示）| false（表示）
+		foreach ( $fields as $_sf_tf ) {
+			$_sf_te  = json_decode( $_sf_tf['extras'] ?? '{}', true ) ?: [];
+			$_sf_cds = $_sf_te['conditions'] ?? [];
+			if ( ! is_array( $_sf_cds ) ) continue;
+
+			$_sf_trigger_val = $values[ $_sf_tf['field_key'] ] ?? '';
+			$_sf_selected    = is_array( $_sf_trigger_val )
+				? $_sf_trigger_val
+				: ( $_sf_trigger_val !== '' ? [ (string) $_sf_trigger_val ] : [] );
+
+			foreach ( $_sf_cds as $_sf_cd ) {
+				if ( ! is_array( $_sf_cd ) ) continue;
+				$_sf_tv      = (string) ( $_sf_cd['trigger_value'] ?? '' );
+				$_sf_action  = $_sf_cd['action'] ?? 'show';
+				$_sf_targets = (array) ( $_sf_cd['targets'] ?? [] );
+				$_sf_matched = in_array( $_sf_tv, $_sf_selected, true );
+				$_sf_show    = ( $_sf_action === 'show' ) ? $_sf_matched : ! $_sf_matched;
+
+				foreach ( $_sf_targets as $_sf_tgt ) {
+					$_sf_condition_state[ $_sf_tgt ] = ! $_sf_show; // true = 非表示
+				}
+			}
+		}
+
+		// 条件ターゲットはその評価結果を優先。非ターゲットは condition_default にフォールバック。
+		$shedform_is_field_hidden = function ( string $field_key, array $extras ) use ( $_sf_condition_state ): bool {
+			if ( isset( $_sf_condition_state[ $field_key ] ) ) {
+				return $_sf_condition_state[ $field_key ];
+			}
+			return ( $extras['condition_default'] ?? '' ) === 'hidden';
+		};
+		?>
+
 		<?php if ( $layout_style === 'table' ) : ?>
 			<?php // テーブル型レイアウト ?>
 			<table class="shedform-form-table">
@@ -111,7 +150,15 @@ if ( $shedform_max_w !== '' ) {
 				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
 				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
 				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
-				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+				$multi_field_row = count( $row_fields ) > 1;
+				$row_cond_hidden = array_reduce(
+					array_values( $row_fields ),
+					function ( $carry, $f ) use ( $shedform_is_field_hidden ) {
+						$e = json_decode( $f['extras'] ?? '{}', true ) ?: [];
+						return $carry && $shedform_is_field_hidden( $f['field_key'], $e );
+					},
+					true
+				);
 			?>
 				<tr class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
 					<th class="shedform-label-cell" style="width: <?php echo esc_attr( $label_width ); ?>">
@@ -124,8 +171,11 @@ if ( $shedform_max_w !== '' ) {
 						<div class="shedform-row-wrap">
 							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
 								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
-									<?php foreach ( $row_fields as $field ) : ?>
-										<div class="shedform-col">
+									<?php foreach ( $row_fields as $field ) :
+										$col_extras = json_decode( $field['extras'] ?? '{}', true ) ?: [];
+										$col_hidden = $multi_field_row && $shedform_is_field_hidden( $field['field_key'], $col_extras );
+									?>
+										<div class="shedform-col"<?php if ( $multi_field_row ) : ?> data-shedform-field="<?php echo esc_attr( $field['field_key'] ); ?>"<?php if ( $col_hidden ) : ?> style="display:none;"<?php endif; ?><?php endif; ?>>
 											<?php shedform_render_field_input( $field, $values, $errors ); ?>
 											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
 												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>
@@ -163,14 +213,23 @@ if ( $shedform_max_w !== '' ) {
 				if ( empty( $row_fields ) ) continue;
 				$distributed = shedform_distribute_row_errors( $form_id, array_values( $row_fields ), $errors );
 				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
+				// 行内の全フィールドが初期非表示なら行ごと隠す（JS 実行前の空行フラッシュを防ぐ）
+				$stacked_row_all_hidden = array_reduce(
+					array_values( $row_fields ),
+					function ( $carry, $f ) use ( $shedform_is_field_hidden ) {
+						$e = json_decode( $f['extras'] ?? '{}', true ) ?: [];
+						return $carry && $shedform_is_field_hidden( $f['field_key'], $e );
+					},
+					true
+				);
 			?>
-				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>">
+				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $stacked_row_all_hidden ) echo ' style="display:none;"'; ?>>
 					<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
 						<?php foreach ( $row_fields as $field ) :
 							$key      = $field['field_key'];
 							$required = (bool) $field['required'];
 							$f_extras = json_decode( $field['extras'] ?? '{}', true ) ?: [];
-							$f_cond_hidden = ( ( $f_extras['condition_default'] ?? '' ) === 'hidden' );
+							$f_cond_hidden = $shedform_is_field_hidden( $key, $f_extras );
 						?>
 							<div class="shedform-col">
 								<div class="shedform-field<?php echo ! empty( $distributed['individual'][ $key ] ) ? ' shedform-has-error' : ''; ?>" data-shedform-field="<?php echo esc_attr( $key ); ?>"<?php if ( $f_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
@@ -213,7 +272,15 @@ if ( $shedform_max_w !== '' ) {
 				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
 				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
 				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
-				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+				$multi_field_row = count( $row_fields ) > 1;
+				$row_cond_hidden = array_reduce(
+					array_values( $row_fields ),
+					function ( $carry, $f ) use ( $shedform_is_field_hidden ) {
+						$e = json_decode( $f['extras'] ?? '{}', true ) ?: [];
+						return $carry && $shedform_is_field_hidden( $f['field_key'], $e );
+					},
+					true
+				);
 			?>
 				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
 					<div class="shedform-row-dl-inner">
@@ -225,8 +292,11 @@ if ( $shedform_max_w !== '' ) {
 							<div class="shedform-row-wrap">
 							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
 								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
-									<?php foreach ( $row_fields as $field ) : ?>
-										<div class="shedform-col">
+									<?php foreach ( $row_fields as $field ) :
+										$col_extras = json_decode( $field['extras'] ?? '{}', true ) ?: [];
+										$col_hidden = $multi_field_row && $shedform_is_field_hidden( $field['field_key'], $col_extras );
+									?>
+										<div class="shedform-col"<?php if ( $multi_field_row ) : ?> data-shedform-field="<?php echo esc_attr( $field['field_key'] ); ?>"<?php if ( $col_hidden ) : ?> style="display:none;"<?php endif; ?><?php endif; ?>>
 											<?php shedform_render_field_input( $field, $values, $errors ); ?>
 											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
 												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>
@@ -270,7 +340,15 @@ if ( $shedform_max_w !== '' ) {
 				$has_error   = ! empty( $distributed['individual'] ) || ! empty( $distributed['row'] );
 				$row_field_key   = ( count( $row_fields ) === 1 ) ? $first_field['field_key'] : '';
 				$row_extras      = json_decode( $first_field['extras'] ?? '{}', true ) ?: [];
-				$row_cond_hidden = ( count( $row_fields ) === 1 && ( $row_extras['condition_default'] ?? '' ) === 'hidden' );
+				$multi_field_row = count( $row_fields ) > 1;
+				$row_cond_hidden = array_reduce(
+					array_values( $row_fields ),
+					function ( $carry, $f ) use ( $shedform_is_field_hidden ) {
+						$e = json_decode( $f['extras'] ?? '{}', true ) ?: [];
+						return $carry && $shedform_is_field_hidden( $f['field_key'], $e );
+					},
+					true
+				);
 			?>
 				<div class="shedform-row<?php echo $has_error ? ' shedform-has-error' : ''; ?>"<?php if ( $row_field_key ) : ?> data-shedform-field="<?php echo esc_attr( $row_field_key ); ?>"<?php endif; ?><?php if ( $row_cond_hidden ) : ?> style="display:none;"<?php endif; ?>>
 					<label class="shedform-inline-label" style="width: <?php echo esc_attr( $label_width ); ?>">
@@ -281,8 +359,11 @@ if ( $shedform_max_w !== '' ) {
 						<div class="shedform-row-wrap">
 							<?php if ( count( $row_fields ) > 1 || $columns !== 'full' ) : ?>
 								<div class="shedform-cols shedform-cols-<?php echo esc_attr( $columns ); ?>">
-									<?php foreach ( $row_fields as $field ) : ?>
-										<div class="shedform-col">
+									<?php foreach ( $row_fields as $field ) :
+										$col_extras = json_decode( $field['extras'] ?? '{}', true ) ?: [];
+										$col_hidden = $multi_field_row && $shedform_is_field_hidden( $field['field_key'], $col_extras );
+									?>
+										<div class="shedform-col"<?php if ( $multi_field_row ) : ?> data-shedform-field="<?php echo esc_attr( $field['field_key'] ); ?>"<?php if ( $col_hidden ) : ?> style="display:none;"<?php endif; ?><?php endif; ?>>
 											<?php shedform_render_field_input( $field, $values, $errors ); ?>
 											<?php if ( ! empty( $distributed['individual'][ $field['field_key'] ] ) ) : ?>
 												<p class="shedform-error-msg"><?php echo esc_html( $distributed['individual'][ $field['field_key'] ] ); ?></p>

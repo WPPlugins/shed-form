@@ -66,6 +66,11 @@ defined( 'ABSPATH' ) || exit;
 									<?php esc_html_e( '編集', 'shed-form' ); ?>
 								</a> |
 							</span>
+							<span class="duplicate">
+								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=shedform-forms&action=duplicate&form_id=' . (int) $form['id'] ), 'shedform_duplicate_form_' . (int) $form['id'] ) ); ?>">
+									<?php esc_html_e( '複製', 'shed-form' ); ?>
+								</a> |
+							</span>
 							<span class="trash">
 								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=shedform-forms&action=delete&form_id=' . (int) $form['id'] ), 'shedform_delete_form_' . (int) $form['id'] ) ); ?>"
 								   class="shedform-delete-form"

@@ -348,7 +348,10 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 					}
 					continue;
 				}
-				$value = $this->values[ $key ] ?? '';
+				if ( ! array_key_exists( $key, $this->values ) ) {
+					continue;
+				}
+				$value = $this->values[ $key ];
 				$lines[] = $label . ': ' . Shedform_Form::get_display_value( $field, $value );
 			}
 

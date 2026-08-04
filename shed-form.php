@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.10.3
+ * Version:     1.12.3
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.10.3' );
+define( 'SHEDFORM_VERSION', '1.12.3' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -689,6 +689,52 @@ function shedform_check_rate_limit( int $form_id ): bool {
 }
 
 /**
+ * 条件分岐によって非表示になるフィールドキーの一覧を返す。
+ * trigger フィールド（select/radio/checkbox）の extras.conditions を評価し、
+ * 現在の送信値に基づいて非表示になるターゲットフィールドキーを収集する。
+ *
+ * @param array $fields          フォームの全フィールド（DB行）
+ * @param array $submitted_values サニタイズ済み field_key => 値
+ * @return string[]              非表示になるフィールドキーの配列
+ */
+function shedform_evaluate_hidden_field_keys( array $fields, array $submitted_values ): array {
+	$hidden_keys = [];
+
+	foreach ( $fields as $field ) {
+		$extras     = json_decode( $field['extras'] ?? '{}', true ) ?: [];
+		$conditions = $extras['conditions'] ?? [];
+		if ( empty( $conditions ) ) {
+			continue;
+		}
+
+		$trigger_key = $field['field_key'];
+		$submitted   = $submitted_values[ $trigger_key ] ?? '';
+
+		foreach ( $conditions as $cond ) {
+			$trigger_val = (string) ( $cond['trigger_value'] ?? '' );
+			$action      = $cond['action'] ?? 'show';
+			$targets     = $cond['targets'] ?? [];
+
+			if ( is_array( $submitted ) ) {
+				$matched = in_array( $trigger_val, $submitted, true );
+			} else {
+				$matched = ( (string) $submitted === $trigger_val );
+			}
+
+			$show = ( 'show' === $action ) ? $matched : ! $matched;
+
+			if ( ! $show ) {
+				foreach ( $targets as $target_key ) {
+					$hidden_keys[] = (string) $target_key;
+				}
+			}
+		}
+	}
+
+	return array_unique( $hidden_keys );
+}
+
+/**
  * レート制限に達しているか判定（カウント増加なし）
  */
 function shedform_is_rate_limited( int $form_id ): bool {
@@ -1235,10 +1281,129 @@ function shedform_calculate_spam_score( int $form_id, array $values, array $fiel
 		}
 	}
 
+	// ドメインブロックチェック
+	$domain_result = shedform_check_domain_block( $form_id, $values, $fields );
+	if ( $domain_result['hit'] ) {
+		if ( 'block' === $domain_result['action'] ) {
+			return array( 'score' => 100, 'reasons' => array( $domain_result['reason'] ) );
+		}
+		$score    += $domain_result['score'];
+		$reasons[] = $domain_result['reason'];
+	}
+
+	// 企業名ブロックチェック
+	$company_result = shedform_check_company_block( $form_id, $values, $fields );
+	if ( $company_result['hit'] ) {
+		if ( 'block' === $company_result['action'] ) {
+			return array( 'score' => 100, 'reasons' => array( $company_result['reason'] ) );
+		}
+		$score    += $company_result['score'];
+		$reasons[] = $company_result['reason'];
+	}
+
 	return array(
 		'score'   => $score,
 		'reasons' => $reasons,
 	);
+}
+
+/**
+ * メールアドレスのドメインがブロックリストに含まれるか確認する
+ *
+ * @param int   $form_id Form ID.
+ * @param array $values  Submitted values (field_key => value).
+ * @param array $fields  Field definitions.
+ * @return array{hit: bool, action: string, score: int, reason: string}
+ */
+function shedform_check_domain_block( int $form_id, array $values, array $fields ): array {
+	$result = array( 'hit' => false, 'action' => 'block', 'score' => 80, 'reason' => '' );
+
+	if ( Shedform_Settings::get( $form_id, 'domain_block_enabled', '0' ) !== '1' ) {
+		return $result;
+	}
+
+	$raw_list = Shedform_Settings::get( $form_id, 'domain_block_list', '[]' );
+	$list     = json_decode( $raw_list, true );
+	if ( ! is_array( $list ) || empty( $list ) ) {
+		return $result;
+	}
+
+	$result['action'] = Shedform_Settings::get( $form_id, 'domain_block_action', 'block' );
+	$result['score']  = (int) Shedform_Settings::get( $form_id, 'domain_block_score', '80' );
+
+	// メールフィールドのドメインを全て抽出して照合
+	foreach ( $fields as $field ) {
+		if ( 'email' !== $field['field_type'] ) {
+			continue;
+		}
+		$email  = is_array( $values[ $field['field_key'] ] ?? '' )
+			? '' : trim( $values[ $field['field_key'] ] ?? '' );
+		$domain = strtolower( substr( $email, strrpos( $email, '@' ) + 1 ) );
+		if ( '' === $domain ) {
+			continue;
+		}
+		foreach ( $list as $blocked ) {
+			if ( strtolower( trim( $blocked ) ) === $domain ) {
+				$result['hit']    = true;
+				/* translators: %s: blocked email domain */
+				$result['reason'] = sprintf( __( 'ブロック済みドメイン: %s', 'shed-form' ), esc_html( $domain ) );
+				return $result;
+			}
+		}
+	}
+
+	return $result;
+}
+
+/**
+ * 企業名フィールドがブロックリストに含まれるか確認する
+ *
+ * @param int   $form_id Form ID.
+ * @param array $values  Submitted values (field_key => value).
+ * @param array $fields  Field definitions (unused, kept for API symmetry).
+ * @return array{hit: bool, action: string, score: int, reason: string}
+ */
+function shedform_check_company_block( int $form_id, array $values, array $fields ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- kept for API symmetry
+	$result = array( 'hit' => false, 'action' => 'block', 'score' => 80, 'reason' => '' );
+
+	if ( Shedform_Settings::get( $form_id, 'company_block_enabled', '0' ) !== '1' ) {
+		return $result;
+	}
+
+	$field_key = Shedform_Settings::get( $form_id, 'company_block_field_key', '' );
+	if ( '' === $field_key ) {
+		return $result;
+	}
+
+	$raw_list = Shedform_Settings::get( $form_id, 'company_block_list', '[]' );
+	$list     = json_decode( $raw_list, true );
+	if ( ! is_array( $list ) || empty( $list ) ) {
+		return $result;
+	}
+
+	$result['action'] = Shedform_Settings::get( $form_id, 'company_block_action', 'block' );
+	$result['score']  = (int) Shedform_Settings::get( $form_id, 'company_block_score', '80' );
+
+	$company_value = is_array( $values[ $field_key ] ?? '' )
+		? implode( ' ', $values[ $field_key ] ) : trim( $values[ $field_key ] ?? '' );
+	if ( '' === $company_value ) {
+		return $result;
+	}
+
+	foreach ( $list as $blocked ) {
+		$blocked_str = trim( $blocked );
+		if ( '' === $blocked_str ) {
+			continue;
+		}
+		if ( false !== mb_stripos( $company_value, $blocked_str ) ) {
+			$result['hit']    = true;
+			/* translators: %s: blocked company name */
+			$result['reason'] = sprintf( __( 'ブロック済み企業名: %s', 'shed-form' ), esc_html( $blocked_str ) );
+			return $result;
+		}
+	}
+
+	return $result;
 }
 
 /**
@@ -1250,7 +1415,7 @@ function shedform_calculate_spam_score( int $form_id, array $values, array $fiel
  */
 function shedform_get_spam_action( int $form_id, int $score ): string {
 	$block_threshold = (int) Shedform_Settings::get( $form_id, 'spam_threshold_block', '60' );
-	$hold_threshold  = (int) Shedform_Settings::get( $form_id, 'spam_threshold_hold', '30' );
+	$hold_threshold  = (int) Shedform_Settings::get( $form_id, 'spam_threshold_hold', '45' );
 
 	if ( $score >= $block_threshold ) {
 		return 'block';
@@ -1379,6 +1544,90 @@ function shedform_send_gchat_notification( int $form_id, Shedform_Mailer $mailer
 
 	if ( is_wp_error( $response ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 		error_log( '[Shed Form] Google Chat 通知の送信に失敗: ' . $response->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+	}
+}
+
+/**
+ * LINE 通知のデフォルトメッセージテンプレートを返す
+ */
+function shedform_get_default_line_body(): string {
+	return "🔔 {site_name} へのお問い合わせ（{form_name}）\n\n"
+		. "日時: {date}\n"
+		. "{all_fields}";
+}
+
+/**
+ * LINE Messaging API でフォーム送信通知を送る
+ *
+ * @param int              $form_id       フォームID
+ * @param Shedform_Mailer  $mailer        メーラーインスタンス（プレースホルダ解決用）
+ * @param string           $spam_action   'allow' / 'hold'
+ * @param int              $submission_id 送信履歴ID（0 の場合は一覧リンク）
+ * @param int              $spam_score    スパムスコア
+ */
+function shedform_send_line_notification( int $form_id, Shedform_Mailer $mailer, string $spam_action, int $submission_id, int $spam_score ): void {
+	if ( Shedform_Settings::get( $form_id, 'line_enabled', '0' ) !== '1' ) {
+		return;
+	}
+
+	$token = Shedform_Settings::get( $form_id, 'line_channel_token', '' );
+	$to    = Shedform_Settings::get( $form_id, 'line_user_id', '' );
+	if ( empty( $token ) || empty( $to ) ) {
+		return;
+	}
+
+	// hold の場合のみスパム通知フラグを確認（block は通知しない）
+	if ( 'hold' === $spam_action && Shedform_Settings::get( $form_id, 'line_notify_spam', '0' ) !== '1' ) {
+		return;
+	}
+
+	$body_template = Shedform_Settings::get( $form_id, 'line_body', '' );
+	if ( empty( $body_template ) ) {
+		$body_template = shedform_get_default_line_body();
+	}
+
+	// submission_id をメーラーにセット（{submission_url} 生成で使用）
+	if ( $submission_id > 0 ) {
+		$mailer->set_submission_id( $submission_id );
+	}
+
+	// 共通プレースホルダを解決
+	$message = $mailer->replace_variables( $body_template );
+
+	// LINE 固有のプレースホルダを解決
+	$status_label   = 'hold' === $spam_action ? __( 'スパム（保留）', 'shed-form' ) : __( '通常', 'shed-form' );
+	$submission_url = $submission_id > 0
+		? wp_nonce_url(
+			admin_url( 'admin.php?page=shedform-submissions&action=view&id=' . $submission_id ),
+			'shedform_view_' . $submission_id
+		)
+		: admin_url( 'admin.php?page=shedform-submissions' );
+
+	$message = str_replace(
+		array( '{form_name}', '{status}', '{submission_url}', '{spam_score}' ),
+		array( shedform_get_form_title( $form_id ), $status_label, $submission_url, (string) $spam_score ),
+		$message
+	);
+
+	$response = wp_remote_post(
+		'https://api.line.me/v2/bot/message/push',
+		array(
+			'headers' => array(
+				'Content-Type'  => 'application/json; charset=utf-8',
+				'Authorization' => 'Bearer ' . $token,
+			),
+			'body'    => wp_json_encode( array(
+				'to'       => $to,
+				'messages' => array(
+					array( 'type' => 'text', 'text' => $message ),
+				),
+			) ),
+			'timeout' => 10,
+		)
+	);
+
+	if ( is_wp_error( $response ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+		error_log( '[Shed Form] LINE 通知の送信に失敗: ' . $response->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 	}
 }
 
