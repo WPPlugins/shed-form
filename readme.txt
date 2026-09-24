@@ -2,9 +2,9 @@
 Contributors: teamstaccato
 Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.12.3
+Stable tag: 1.12.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,10 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.12.4 =
+* Security: Client IP detection no longer trusts the `X-Forwarded-For` header unconditionally. The header is now only used when the request demonstrably passes through a proxy (`REMOTE_ADDR` is a private/reserved address), and the right-most value is taken instead of the left-most one. This affects the rate limiting, IP blocking and spam scoring features, which previously could be bypassed by sending a forged header. The same logic is now shared with Shed Turnstile.
+* Tweak: Declared compatibility with WordPress 7.1.
 
 = 1.12.3 =
 * Tweak: Raised the default spam hold threshold from 30 to 45 to reduce false positives on legitimate submissions.
@@ -441,6 +445,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.12.4 =
+Security fix: the X-Forwarded-For header is no longer trusted unconditionally when determining the client IP, which previously allowed rate limiting and IP blocking to be bypassed. Sites behind an external CDN should define SHEDFORM_TRUSTED_PROXY_HEADER in wp-config.php.
 
 = 1.6.21 =
 Internal code quality improvements for WordPress.org compliance. Data migration runs automatically on update — no action required.

@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.12.3
+ * Version:     1.12.4
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -12,12 +12,12 @@
  * Domain Path: /languages
  * Requires at least: 6.0
  * Requires PHP: 8.1
- * Tested up to: 7.0
+ * Tested up to: 7.1
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.12.3' );
+define( 'SHEDFORM_VERSION', '1.12.4' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -532,29 +532,86 @@ function shedform_verify_turnstile( string $token, string $ip ): bool {
 }
 
 /**
+ * IP がプライベート/予約アドレスかどうかを判定する
+ *
+ * @param string $ip 判定対象の IP。
+ * @return bool
+ */
+function shedform_is_private_ip( string $ip ): bool {
+	if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+		return false;
+	}
+
+	return ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+}
+
+/**
+ * "client, proxy1, proxy2" 形式のヘッダー値から最右の IP を取り出す
+ *
+ * 左端はクライアントが偽装可能なため使用しない。右端は信頼済みプロキシが
+ * 付加した値になる。CF-Connecting-IP 等の単一値ヘッダーも正しく取得できる。
+ *
+ * @param string $header_value ヘッダー値。
+ * @return string 検証済みの IP。取り出せない場合は空文字。
+ */
+function shedform_rightmost_ip( string $header_value ): string {
+	$parts = array_map( 'trim', explode( ',', $header_value ) );
+	$ip    = (string) end( $parts );
+
+	return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+}
+
+/**
  * クライアントIPを取得する
  *
- * @return string
+ * X-Forwarded-For はクライアントが自由に送信できるため、プロキシ配下であることを
+ * 確認できない限り信頼しない。次の順で解決する。
+ *
+ * 1. 信頼済みプロキシヘッダー定数が定義されていれば、そのヘッダーの最右を採用
+ *    例: define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_CF_CONNECTING_IP' ); // Cloudflare
+ *        define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_X_FORWARDED_FOR' ); // 一般的なリバースプロキシ
+ * 2. REMOTE_ADDR がプライベート/予約アドレス（= ローカルリバースプロキシ配下）の
+ *    場合のみ X-Forwarded-For の最右を採用
+ * 3. それ以外は REMOTE_ADDR
+ *
+ * shed-turnstile が有効な場合は同一ロジックの shedturn_get_client_ip() に委譲する。
+ *
+ * @return string 検証済みの IP。取得できない場合は空文字。
  */
 function shedform_get_client_ip(): string {
 	if ( function_exists( 'shedturn_get_client_ip' ) ) {
 		return shedturn_get_client_ip();
 	}
-	// CDN/リバースプロキシ環境ではwp-config.phpで SHEDFORM_TRUSTED_PROXY_HEADER を定義して切替可能
-	// 例: define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_CF_CONNECTING_IP' ); // Cloudflare
-	// 例: define( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'HTTP_X_FORWARDED_FOR' ); // 一般的なリバースプロキシ
-	$ip = '';
-	if ( defined( 'SHEDFORM_TRUSTED_PROXY_HEADER' ) && ! empty( $_SERVER[ SHEDFORM_TRUSTED_PROXY_HEADER ] ) ) {
-		$raw   = sanitize_text_field( wp_unslash( $_SERVER[ SHEDFORM_TRUSTED_PROXY_HEADER ] ) );
-		$parts = array_map( 'trim', explode( ',', $raw ) );
-		// X-Forwarded-For は "client, proxy1, proxy2" 形式。
-		// 左端はクライアントが偽装可能なため、右端（信頼済みプロキシが付加した値）を使用する。
-		// CF-Connecting-IP 等の単一値ヘッダーも end() で正しく取得できる。
-		$ip = end( $parts );
-	} else {
-		$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+
+	$remote = isset( $_SERVER['REMOTE_ADDR'] )
+		? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+		: '';
+
+	// 1. 明示的なオプトイン
+	foreach ( array( 'SHEDFORM_TRUSTED_PROXY_HEADER', 'SHEDTURN_TRUSTED_PROXY_HEADER' ) as $shedform_const ) {
+		if ( ! defined( $shedform_const ) ) {
+			continue;
+		}
+		$shedform_header = (string) constant( $shedform_const );
+		if ( '' === $shedform_header || empty( $_SERVER[ $shedform_header ] ) ) {
+			continue;
+		}
+		$ip = shedform_rightmost_ip( sanitize_text_field( wp_unslash( $_SERVER[ $shedform_header ] ) ) );
+		if ( '' !== $ip ) {
+			return $ip;
+		}
 	}
-	return filter_var( trim( $ip ), FILTER_VALIDATE_IP ) ? trim( $ip ) : '';
+
+	// 2. ローカルリバースプロキシ配下とみなせる場合のみ X-Forwarded-For を採用
+	if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) && shedform_is_private_ip( $remote ) ) {
+		$ip = shedform_rightmost_ip( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) );
+		if ( '' !== $ip ) {
+			return $ip;
+		}
+	}
+
+	// 3. 直接接続。X-Forwarded-For は攻撃者由来の可能性があるため無視する
+	return filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '';
 }
 
 /**
