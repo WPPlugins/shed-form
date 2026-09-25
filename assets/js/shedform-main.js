@@ -38,7 +38,7 @@
 					|| 'このフォームの受付は終了しました。';
 				var div = document.createElement('div');
 				div.className = 'shedform-expiry-message';
-				div.innerHTML = msg;
+				div.textContent = msg;
 				wrap.parentNode.replaceChild(div, wrap);
 			}
 		});

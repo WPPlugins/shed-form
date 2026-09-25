@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.12.4
+Stable tag: 1.12.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,10 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.12.5 =
+* Security: Expiry message is now inserted with `textContent` instead of `innerHTML` on the front end, closing a DOM XSS sink in the expired-form message.
+* Security: The `.htaccess` protecting the upload directory now uses an Apache 2.2/2.4-compatible directive (`mod_authz_core` detection) instead of the Apache 2.4-only `Require all denied`, and adds a `php_flag engine off` / `<FilesMatch>` fallback. Existing upload directories are refreshed automatically on update.
 
 = 1.12.4 =
 * Security: Client IP detection no longer trusts the `X-Forwarded-For` header unconditionally. The header is now only used when the request demonstrably passes through a proxy (`REMOTE_ADDR` is a private/reserved address), and the right-most value is taken instead of the left-most one. This affects the rate limiting, IP blocking and spam scoring features, which previously could be bypassed by sending a forged header. The same logic is now shared with Shed Turnstile.
@@ -445,6 +449,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.12.5 =
+Security hardening: expiry message no longer uses innerHTML, and upload-directory .htaccess protection now works correctly on Apache 2.2 (not just 2.4). No action required — existing directories are updated automatically.
 
 = 1.12.4 =
 Security fix: the X-Forwarded-For header is no longer trusted unconditionally when determining the client IP, which previously allowed rate limiting and IP blocking to be bypassed. Sites behind an external CDN should define SHEDFORM_TRUSTED_PROXY_HEADER in wp-config.php.

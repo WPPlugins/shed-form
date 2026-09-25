@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.12.4
+ * Version:     1.12.5
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.12.4' );
+define( 'SHEDFORM_VERSION', '1.12.5' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -269,6 +269,11 @@ function shedform_run_migrations( string $from ): void {
 		shedform_create_tables();
 	}
 
+	if ( version_compare( $from, '1.12.5', '<' ) ) {
+		// 既存アップロードディレクトリの .htaccess を Apache 2.2/2.4 両対応の内容へ更新
+		shedform_refresh_htaccess_protection();
+	}
+
 	if ( version_compare( $from, '1.6.21', '<' ) ) {
 		// wpshed_ プレフィックスのフレーズキャッシュオプションを shedform_ に移行
 		$cache = get_option( 'wpshed_default_phrases_cache', false );
@@ -417,6 +422,58 @@ function shedform_activate(): void {
 }
 
 /**
+ * ダイレクトアクセス拒否用 .htaccess の内容を返す（Apache 2.2/2.4 両対応）
+ */
+function shedform_deny_all_htaccess_content(): string {
+	return "<IfModule mod_authz_core.c>\n"
+		. "Require all denied\n"
+		. "</IfModule>\n"
+		. "<IfModule !mod_authz_core.c>\n"
+		. "Order allow,deny\n"
+		. "Deny from all\n"
+		. "</IfModule>\n"
+		. "<FilesMatch \"\\.(php|phtml|phar)$\">\n"
+		. "<IfModule mod_authz_core.c>\n"
+		. "Require all denied\n"
+		. "</IfModule>\n"
+		. "<IfModule !mod_authz_core.c>\n"
+		. "Order allow,deny\n"
+		. "Deny from all\n"
+		. "</IfModule>\n"
+		. "</FilesMatch>\n"
+		. "php_flag engine off\n";
+}
+
+/**
+ * 既存アップロードディレクトリ配下の全 .htaccess を最新の内容で上書きする
+ */
+function shedform_refresh_htaccess_protection(): void {
+	$base = shedform_get_upload_base_dir();
+	if ( ! is_dir( $base ) ) {
+		return;
+	}
+
+	global $wp_filesystem;
+	if ( empty( $wp_filesystem ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		WP_Filesystem();
+	}
+
+	$content = shedform_deny_all_htaccess_content();
+	$wp_filesystem->put_contents( $base . '/.htaccess', $content, FS_CHMOD_FILE );
+
+	$iterator = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $base, FilesystemIterator::SKIP_DOTS ),
+		RecursiveIteratorIterator::SELF_FIRST
+	);
+	foreach ( $iterator as $item ) {
+		if ( $item->isDir() ) {
+			$wp_filesystem->put_contents( $item->getPathname() . '/.htaccess', $content, FS_CHMOD_FILE );
+		}
+	}
+}
+
+/**
  * アップロードフォルダを作成する
  */
 function shedform_create_upload_dir(): void {
@@ -434,7 +491,7 @@ function shedform_create_upload_dir(): void {
 
 	$htaccess = $base . '/.htaccess';
 	if ( ! file_exists( $htaccess ) ) {
-		$wp_filesystem->put_contents( $htaccess, "Require all denied\n", FS_CHMOD_FILE );
+		$wp_filesystem->put_contents( $htaccess, shedform_deny_all_htaccess_content(), FS_CHMOD_FILE );
 	}
 
 	$index = $base . '/index.php';
@@ -1706,7 +1763,7 @@ function shedform_get_secure_upload_dir(): string {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 			WP_Filesystem();
 		}
-		$wp_filesystem->put_contents( $dir . '.htaccess', "Require all denied\n", FS_CHMOD_FILE );
+		$wp_filesystem->put_contents( $dir . '.htaccess', shedform_deny_all_htaccess_content(), FS_CHMOD_FILE );
 		$wp_filesystem->put_contents( $dir . 'index.php', "<?php\n// Silence is golden.\n", FS_CHMOD_FILE );
 	}
 	return $dir;
@@ -1725,7 +1782,7 @@ function shedform_protect_dir( string $dir ): void {
 		WP_Filesystem();
 	}
 	if ( ! file_exists( $dir . '/.htaccess' ) ) {
-		$wp_filesystem->put_contents( $dir . '/.htaccess', "Require all denied\n", FS_CHMOD_FILE );
+		$wp_filesystem->put_contents( $dir . '/.htaccess', shedform_deny_all_htaccess_content(), FS_CHMOD_FILE );
 	}
 	if ( ! file_exists( $dir . '/index.php' ) ) {
 		$wp_filesystem->put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n", FS_CHMOD_FILE );
