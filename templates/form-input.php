@@ -101,28 +101,8 @@ if ( $shedform_max_w !== '' ) {
 		// 値なし → action='show' ターゲットは非表示、action='hide' ターゲットは表示（初回ロード）
 		// 値あり → 実際の値でマッチング評価（確認画面→戻るで正しく復元）
 		$_sf_condition_state = []; // field_key => true（非表示）| false（表示）
-		foreach ( $fields as $_sf_tf ) {
-			$_sf_te  = json_decode( $_sf_tf['extras'] ?? '{}', true ) ?: [];
-			$_sf_cds = $_sf_te['conditions'] ?? [];
-			if ( ! is_array( $_sf_cds ) ) continue;
-
-			$_sf_trigger_val = $values[ $_sf_tf['field_key'] ] ?? '';
-			$_sf_selected    = is_array( $_sf_trigger_val )
-				? $_sf_trigger_val
-				: ( $_sf_trigger_val !== '' ? [ (string) $_sf_trigger_val ] : [] );
-
-			foreach ( $_sf_cds as $_sf_cd ) {
-				if ( ! is_array( $_sf_cd ) ) continue;
-				$_sf_tv      = (string) ( $_sf_cd['trigger_value'] ?? '' );
-				$_sf_action  = $_sf_cd['action'] ?? 'show';
-				$_sf_targets = (array) ( $_sf_cd['targets'] ?? [] );
-				$_sf_matched = in_array( $_sf_tv, $_sf_selected, true );
-				$_sf_show    = ( $_sf_action === 'show' ) ? $_sf_matched : ! $_sf_matched;
-
-				foreach ( $_sf_targets as $_sf_tgt ) {
-					$_sf_condition_state[ $_sf_tgt ] = ! $_sf_show; // true = 非表示
-				}
-			}
+		foreach ( shedform_compute_condition_visibility( $fields, $values ) as $_sf_tgt => $_sf_visible ) {
+			$_sf_condition_state[ $_sf_tgt ] = ! $_sf_visible;
 		}
 
 		// 条件ターゲットはその評価結果を優先。非ターゲットは condition_default にフォールバック。

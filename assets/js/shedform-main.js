@@ -253,6 +253,9 @@
 	}
 
 	// 条件分岐
+	// サーバー側（includes/shedform-conditions.php）と同じ規則で、全体を再評価する。
+	//  - hide の行: 一致したら隠す（どれか 1 行でも一致したら隠れる）
+	//  - show の行: 同じ起点フィールドの行どうしは「どれか 1 行が一致」で表示、異なる起点フィールドどうしは「すべて満たす」で表示
 	function shedform_init_conditions() {
 		// フィールドが属する行を確認し、行内の全フィールドが非表示なら行ごと隠す
 		function updateRowVisibility(fieldWrap) {
@@ -267,77 +270,92 @@
 			row.style.display = allHidden ? 'none' : '';
 		}
 
-		// 初回ロード時は PHP がサーバー側で決定した初期表示状態を維持する。
-		// JS は「非表示にする」操作のみ行い「表示する」操作はスキップする。
-		// ユーザーが操作した後は通常通り両方向に切り替える。
-		var initialRenderDone = false;
-
-		document.querySelectorAll('[data-shedform-conditions]').forEach(function (trigger) {
+		var triggers = [];
+		document.querySelectorAll('[data-shedform-conditions]').forEach(function (el, index) {
 			var conditions;
 			try {
-				conditions = JSON.parse(trigger.dataset.shedformConditions);
+				conditions = JSON.parse(el.dataset.shedformConditions);
 			} catch (e) {
 				return;
 			}
-
+			if (!Array.isArray(conditions)) return;
 			// radio/checkbox は wrapper div に付与されるため子 input を使う
-			var isGroup = trigger.tagName === 'DIV';
-			var childInputs = isGroup
-				? Array.from(trigger.querySelectorAll('input[type="radio"], input[type="checkbox"]'))
-				: null;
+			var isGroup = el.tagName === 'DIV';
+			triggers.push({
+				id: index,
+				el: el,
+				conditions: conditions,
+				isGroup: isGroup,
+				childInputs: isGroup
+					? Array.from(el.querySelectorAll('input[type="radio"], input[type="checkbox"]'))
+					: null
+			});
+		});
+		if (triggers.length === 0) return;
 
-			var handler = function () {
-				var selected;
-				if (isGroup && childInputs && childInputs.length > 0) {
-					var inputName = childInputs[0].name;
-					var inputType = childInputs[0].type;
-					if (inputType === 'checkbox') {
-						selected = Array.from(
-							document.querySelectorAll('[name="' + inputName + '"]:checked')
-						).map(function (el) { return el.value; });
-					} else {
-						var checkedRadio = document.querySelector('[name="' + inputName + '"]:checked');
-						selected = checkedRadio ? [checkedRadio.value] : [];
-					}
-				} else if (trigger.type === 'checkbox') {
-					selected = Array.from(
-						document.querySelectorAll('[name="' + trigger.name + '"]:checked')
-					).map(function (el) { return el.value; });
-				} else if (trigger.type === 'radio') {
-					var checkedRadio = document.querySelector('[name="' + trigger.name + '"]:checked');
-					selected = checkedRadio ? [checkedRadio.value] : [];
-				} else {
-					selected = [trigger.value];
-				}
+		function checkedValues(name) {
+			return Array.from(document.querySelectorAll('[name="' + name + '"]:checked')).map(function (el) {
+				return el.value;
+			});
+		}
 
-				conditions.forEach(function (cond) {
-					var matched = selected.indexOf(cond.trigger_value) !== -1;
-					var show = cond.action === 'show' ? matched : !matched;
+		function selectedValues(t) {
+			var el = t.el;
+			if (t.isGroup && t.childInputs && t.childInputs.length > 0) {
+				return checkedValues(t.childInputs[0].name);
+			}
+			if (el.type === 'checkbox' || el.type === 'radio') {
+				return checkedValues(el.name);
+			}
+			return el.value !== '' ? [el.value] : [];
+		}
 
+		function apply(fieldKey, visible) {
+			var wrap = document.querySelector('[data-shedform-field="' + fieldKey + '"]');
+			if (!wrap) return;
+			wrap.style.display = visible ? '' : 'none';
+			wrap.querySelectorAll('input, select, textarea').forEach(function (el) {
+				el.disabled = !visible;
+			});
+			updateRowVisibility(wrap);
+		}
+
+		function evaluate() {
+			var state = {};
+			triggers.forEach(function (t) {
+				var selected = selectedValues(t);
+				t.conditions.forEach(function (cond) {
+					if (!cond || !Array.isArray(cond.targets)) return;
+					var matched = selected.indexOf(String(cond.trigger_value)) !== -1;
 					cond.targets.forEach(function (fieldKey) {
-						var wrap = document.querySelector('[data-shedform-field="' + fieldKey + '"]');
-						if (!wrap) return;
-						// 初回ロード時は表示操作をスキップし PHP の初期状態を維持する
-						if (!initialRenderDone && show) return;
-						wrap.style.display = show ? '' : 'none';
-						wrap.querySelectorAll('input, select, textarea').forEach(function (el) {
-							el.disabled = !show;
-						});
-						updateRowVisibility(wrap);
+						var s = state[fieldKey] || (state[fieldKey] = { hide: false, groups: {} });
+						if (cond.action === 'show' || cond.action === undefined) {
+							s.groups[t.id] = s.groups[t.id] || matched;
+						} else if (matched) {
+							s.hide = true;
+						}
 					});
 				});
-			};
+			});
+			Object.keys(state).forEach(function (fieldKey) {
+				var s = state[fieldKey];
+				var visible = !s.hide;
+				Object.keys(s.groups).forEach(function (g) {
+					if (!s.groups[g]) visible = false;
+				});
+				apply(fieldKey, visible);
+			});
+		}
 
-			if (isGroup && childInputs) {
-				childInputs.forEach(function (input) {
-					input.addEventListener('change', handler);
+		triggers.forEach(function (t) {
+			if (t.isGroup && t.childInputs) {
+				t.childInputs.forEach(function (input) {
+					input.addEventListener('change', evaluate);
 				});
 			} else {
-				trigger.addEventListener('change', handler);
+				t.el.addEventListener('change', evaluate);
 			}
-			handler();
 		});
-
-		initialRenderDone = true;
+		evaluate();
 	}
 })();

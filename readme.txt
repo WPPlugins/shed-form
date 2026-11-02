@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.12.5
+Stable tag: 1.12.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,10 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.12.6 =
+* Fix: Conditional logic: when several conditions on the same trigger field point at the same field (the usual way to show a field for more than one value), that field stayed hidden whatever value was chosen. It is now shown when any of those values is selected. Conditions with a single value behave as before.
+* Fix: Fields hidden by a condition are no longer saved as empty entries in the submission history.
 
 = 1.12.5 =
 * Security: Expiry message is now inserted with `textContent` instead of `innerHTML` on the front end, closing a DOM XSS sink in the expired-form message.
@@ -449,6 +453,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.12.6 =
+Fixes conditional logic when one field is meant to appear for more than one value. Existing forms need no changes.
 
 = 1.12.5 =
 Security hardening: expiry message no longer uses innerHTML, and upload-directory .htaccess protection now works correctly on Apache 2.2 (not just 2.4). No action required — existing directories are updated automatically.

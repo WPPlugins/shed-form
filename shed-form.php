@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.12.5
+ * Version:     1.12.6
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.12.5' );
+define( 'SHEDFORM_VERSION', '1.12.6' );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -345,6 +345,7 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/class-shedform-row-manager.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-field-manager.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-form-manager.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-conditions.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-validator.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-mailer.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-form.php';
@@ -713,6 +714,8 @@ function shedform_save_submission( int $form_id, array $fields, array $values, s
 
 	$submission_id = (int) $wpdb->insert_id;
 
+	$hidden_keys = shedform_evaluate_hidden_field_keys( $fields, $values );
+
 	// 各フィールドの値を保存
 	foreach ( $fields as $field ) {
 		$key   = $field['field_key'] ?? '';
@@ -720,6 +723,11 @@ function shedform_save_submission( int $form_id, array $fields, array $values, s
 		$label = $field['label'] ?? $key;
 
 		if ( '' === $key ) {
+			continue;
+		}
+
+		// 条件分岐で非表示になったフィールドは保存しない
+		if ( in_array( $key, $hidden_keys, true ) ) {
 			continue;
 		}
 
@@ -800,52 +808,6 @@ function shedform_log_mail( array $args ) {
  */
 function shedform_check_rate_limit( int $form_id ): bool {
 	return shedform_is_rate_limited( $form_id );
-}
-
-/**
- * 条件分岐によって非表示になるフィールドキーの一覧を返す。
- * trigger フィールド（select/radio/checkbox）の extras.conditions を評価し、
- * 現在の送信値に基づいて非表示になるターゲットフィールドキーを収集する。
- *
- * @param array $fields          フォームの全フィールド（DB行）
- * @param array $submitted_values サニタイズ済み field_key => 値
- * @return string[]              非表示になるフィールドキーの配列
- */
-function shedform_evaluate_hidden_field_keys( array $fields, array $submitted_values ): array {
-	$hidden_keys = [];
-
-	foreach ( $fields as $field ) {
-		$extras     = json_decode( $field['extras'] ?? '{}', true ) ?: [];
-		$conditions = $extras['conditions'] ?? [];
-		if ( empty( $conditions ) ) {
-			continue;
-		}
-
-		$trigger_key = $field['field_key'];
-		$submitted   = $submitted_values[ $trigger_key ] ?? '';
-
-		foreach ( $conditions as $cond ) {
-			$trigger_val = (string) ( $cond['trigger_value'] ?? '' );
-			$action      = $cond['action'] ?? 'show';
-			$targets     = $cond['targets'] ?? [];
-
-			if ( is_array( $submitted ) ) {
-				$matched = in_array( $trigger_val, $submitted, true );
-			} else {
-				$matched = ( (string) $submitted === $trigger_val );
-			}
-
-			$show = ( 'show' === $action ) ? $matched : ! $matched;
-
-			if ( ! $show ) {
-				foreach ( $targets as $target_key ) {
-					$hidden_keys[] = (string) $target_key;
-				}
-			}
-		}
-	}
-
-	return array_unique( $hidden_keys );
 }
 
 /**
