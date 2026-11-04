@@ -41,15 +41,29 @@ $column_counts = array(
 );
 ?>
 <div class="wrap">
-	<h1>
+	<h1 class="shedform-edit-heading">
 		<?php
-		printf(
-			/* translators: %s: form title */
-			esc_html__( 'フォーム編集: %s', 'shed-form' ),
-			esc_html( $form['title'] )
+		echo wp_kses(
+			sprintf(
+				/* translators: %s: form title */
+				esc_html__( 'フォーム編集: %s', 'shed-form' ),
+				'<span id="shedform-title-display" class="shedform-title-display">' . esc_html( $form['title'] ) . '</span>'
+			),
+			array( 'span' => array( 'id' => true, 'class' => true ) )
 		);
 		?>
+		<button type="button" class="button button-small shedform-title-edit-btn" id="shedform-title-edit-btn" aria-controls="shedform-title-editor" aria-expanded="false">
+			<?php esc_html_e( 'タイトルを編集', 'shed-form' ); ?>
+		</button>
+		<span id="shedform-title-status" class="shedform-title-status" role="status" aria-live="polite"></span>
 	</h1>
+
+	<div id="shedform-title-editor" class="shedform-title-editor" hidden>
+		<label for="shedform-title-input"><?php esc_html_e( 'フォームタイトル', 'shed-form' ); ?></label>
+		<input type="text" id="shedform-title-input" class="regular-text" maxlength="200" value="<?php echo esc_attr( $form['title'] ); ?>" data-saved="<?php echo esc_attr( $form['title'] ); ?>">
+		<button type="button" class="button button-primary" id="shedform-title-save-btn"><?php esc_html_e( 'タイトルを保存', 'shed-form' ); ?></button>
+		<button type="button" class="button" id="shedform-title-cancel-btn"><?php esc_html_e( 'キャンセル', 'shed-form' ); ?></button>
+	</div>
 
 	<?php if ( isset( $_GET['duplicated'] ) && '1' === $_GET['duplicated'] ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only notice ?>
 	<div class="notice notice-success is-dismissible">
@@ -93,6 +107,15 @@ $column_counts = array(
 		   class="nav-tab <?php echo 'errors' === $active_tab ? esc_attr( 'nav-tab-active' ) : ''; ?>">
 			<?php esc_html_e( 'エラー文言', 'shed-form' ); ?>
 		</a>
+		<?php
+		/**
+		 * フォーム編集画面のタブ（<a class="nav-tab">）を、拡張が足せる。
+		 *
+		 * @param int    $form_id    フォームID
+		 * @param string $active_tab 表示中のタブ
+		 */
+		do_action( 'shedform_admin_tabs', (int) $form_id, $active_tab );
+		?>
 	</nav>
 
 	<input type="hidden" id="shedform-form-id" value="<?php echo esc_attr( (int) $form_id ); ?>">
@@ -105,6 +128,8 @@ $column_counts = array(
 	     Tab: フィールド設定（行ベースビルダー）
 	     ============================== -->
 	<div class="shedform-tab-content" id="shedform-tab-fields">
+		<?php shedform_render_turnstile_gap_notice( (int) $form_id ); ?>
+		<?php shedform_render_input_limit_notice( (int) $form_id, $fields ); ?>
 		<!-- レイアウト設定（フィールドタブ内） -->
 		<div class="shedform-layout-bar">
 			<label for="shedform-layout-style"><?php esc_html_e( 'レイアウト', 'shed-form' ); ?></label>
@@ -301,6 +326,15 @@ $column_counts = array(
 							</p>
 						</td>
 					</tr>
+					<tr class="shedform-modal-row-url-param" style="display:none;">
+						<th><label for="shedform-modal-url-param"><?php esc_html_e( 'URLパラメーター', 'shed-form' ); ?></label></th>
+						<td>
+							<input type="text" id="shedform-modal-url-param" class="regular-text" placeholder="type" maxlength="64" pattern="[A-Za-z0-9_\-]*">
+							<p class="description" style="margin-top:6px;"><?php esc_html_e( 'このパラメーター名（例: ?type=…）で、初期値を選択済みにします。英数字・ハイフン・アンダースコアのみ。', 'shed-form' ); ?></p>
+							<input type="text" id="shedform-modal-url-param-allow" class="regular-text" style="margin-top:8px;" placeholder="a,b,c">
+							<p class="description" style="margin-top:6px;"><?php esc_html_e( '許可する値（カンマ区切り）。許可にない値は無視します。空の場合、選択肢のある項目は選択肢の値だけを許可します。テキスト・隠し項目は、空だと任意の値を受け付けるため、許可する値の指定をおすすめします。', 'shed-form' ); ?></p>
+						</td>
+					</tr>
 					<tr class="shedform-modal-row-validation">
 						<th><?php esc_html_e( 'バリデーション', 'shed-form' ); ?></th>
 						<td>
@@ -406,6 +440,14 @@ $column_counts = array(
 						</td>
 					</tr>
 				</table>
+				<?php
+				/**
+				 * フィールドのモーダルの末尾に、拡張が項目を足せる。
+				 *
+				 * @param int $form_id フォームID
+				 */
+				do_action( 'shedform_admin_field_modal_after', (int) $form_id );
+				?>
 			</div>
 			<div class="shedform-modal-footer">
 				<button type="button" class="button button-primary" id="shedform-modal-save"><?php esc_html_e( '保存', 'shed-form' ); ?></button>
@@ -447,7 +489,7 @@ $column_counts = array(
 				<table class="form-table">
 					<tr>
 						<th><label for="shedform-admin-email-to"><?php esc_html_e( '送信先（To）', 'shed-form' ); ?></label></th>
-						<td><input type="text" id="shedform-admin-email-to" name="admin_email_to" value="<?php echo esc_attr( $settings['admin_email_to'] ?? '' ); ?>" class="regular-text"></td>
+						<td><input type="text" id="shedform-admin-email-to" name="admin_email_to" value="<?php echo esc_attr( $settings['admin_email_to'] ?? '' ); ?>" class="regular-text"><p class="description"><?php esc_html_e( '複数の宛先は、カンマ（,）で区切って入力できます。', 'shed-form' ); ?></p></td>
 					</tr>
 					<tr>
 						<th><label for="shedform-admin-email-cc"><?php esc_html_e( 'CC', 'shed-form' ); ?></label></th>
@@ -1562,9 +1604,25 @@ $column_counts = array(
 	</div>
 	<?php endif; ?>
 
+	<?php
+	$shedform_core_tabs = array( 'fields', 'mail', 'notify', 'settings', 'security', 'errors' );
+	if ( ! in_array( $active_tab, $shedform_core_tabs, true ) ) {
+		/**
+		 * 拡張のタブの内容を出力する。
+		 *
+		 * @param string $active_tab 表示中のタブ
+		 * @param int    $form_id    フォームID
+		 */
+		do_action( 'shedform_admin_tab_content', $active_tab, (int) $form_id );
+	}
+	// 拡張のタブでは、プレビューを出さない（既定）。出すときは、フィルターで false を返す。
+	$shedform_hide_preview = in_array( $active_tab, array( 'errors', 'notify', 'security' ), true )
+		|| ( ! in_array( $active_tab, $shedform_core_tabs, true ) && (bool) apply_filters( 'shedform_admin_tab_hides_preview', true, $active_tab ) );
+	?>
+
 	</div><!-- .shedform-edit-settings -->
 
-	<?php if ( ! in_array( $active_tab, array( 'errors', 'notify', 'security' ), true ) ) : ?>
+	<?php if ( ! $shedform_hide_preview ) : ?>
 	<div class="shedform-resize-handle" id="shedform-resize-handle"></div>
 
 	<div class="shedform-preview-pane" id="shedform-preview-pane">

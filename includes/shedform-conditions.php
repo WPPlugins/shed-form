@@ -55,6 +55,16 @@ function shedform_compute_condition_visibility( array $fields, array $values ): 
 			$is_show     = 'show' === ( $cond['action'] ?? 'show' );
 			$matched     = in_array( $trigger_val, $selected, true );
 
+			/**
+			 * 条件の行が一致したかを、拡張が差し替えられる（演算子の拡張など）。
+			 *
+			 * @param bool  $matched  本体の判定（値の一致）
+			 * @param array $cond     条件の行
+			 * @param array $selected 起点フィールドの選択値（文字列の配列）
+			 * @param array $values   送信値の全体
+			 */
+			$matched = (bool) apply_filters( 'shedform_condition_matched', $matched, $cond, $selected, $values );
+
 			foreach ( (array) ( $cond['targets'] ?? array() ) as $target ) {
 				$target = (string) $target;
 				if ( ! isset( $state[ $target ] ) ) {
@@ -83,7 +93,22 @@ function shedform_compute_condition_visibility( array $fields, array $values ): 
 		$visibility[ $target ] = $visible;
 	}
 
-	return $visibility;
+	/**
+	 * 条件の結果（field_key => 表示するか）を、拡張が差し替えられる。
+	 *
+	 * @param array $visibility field_key => bool
+	 * @param array $fields     フォームの全フィールド（DB行）
+	 * @param array $values     送信値
+	 */
+	$filtered = apply_filters( 'shedform_visibility', $visibility, $fields, $values );
+	if ( ! is_array( $filtered ) ) {
+		return $visibility;
+	}
+	$clean = array();
+	foreach ( $filtered as $key => $visible ) {
+		$clean[ (string) $key ] = (bool) $visible;
+	}
+	return $clean;
 }
 
 /**

@@ -14,6 +14,12 @@
 
     var shedform_preview_debounced;
     var shedform_preserved_conditions    = null;
+
+    // 条件の起点にできるフィールドの種類（拡張が、フィルターで増やせる）
+    function shedform_condition_trigger_types() {
+        var types = window.shedformAdmin && window.shedformAdmin.condition_trigger_types;
+        return Array.isArray(types) ? types : ['select', 'radio', 'checkbox'];
+    }
     var shedform_current_field_options   = [];
     var shedform_current_trigger_key     = '';
 
@@ -61,6 +67,8 @@
         shedform_admin_init_delete_field();
         shedform_admin_init_mail_save();
         shedform_admin_init_settings_save();
+        shedform_admin_init_title_editor();
+        shedform_admin_init_input_limit_clear();
         shedform_admin_init_postbox_toggle();
         shedform_admin_init_layout_bar();
         shedform_admin_init_preview();
@@ -344,18 +352,18 @@
      * Modal: type-based row visibility
      * ------------------------------------------------------- */
     var typeRowMap = {
-        text:     ['placeholder', 'default-value', 'zipcode-target', 'condition'],
+        text:     ['placeholder', 'default-value', 'url-param', 'zipcode-target', 'condition'],
         textarea: ['placeholder', 'condition'],
         email:    ['placeholder', 'condition'],
         tel:      ['placeholder', 'condition'],
         number:   ['placeholder', 'condition'],
-        select:   ['options', 'default-value', 'condition'],
-        radio:    ['options', 'default-value', 'condition'],
-        checkbox: ['options', 'default-value', 'condition'],
+        select:   ['options', 'default-value', 'url-param', 'condition'],
+        radio:    ['options', 'default-value', 'url-param', 'condition'],
+        checkbox: ['options', 'default-value', 'url-param', 'condition'],
         consent:  ['consent'],
         date:     ['condition'],
         file:     ['file-settings'],
-        hidden:   ['default-value']
+        hidden:   ['default-value', 'url-param']
     };
 
     function toggleRows(type) {
@@ -363,7 +371,7 @@
         if (!modal) return;
         var visibleRows = typeRowMap[type] || [];
 
-        ['placeholder', 'options', 'default-value', 'zipcode-target', 'condition', 'file-settings'].forEach(function (name) {
+        ['placeholder', 'options', 'default-value', 'url-param', 'zipcode-target', 'condition', 'file-settings'].forEach(function (name) {
             var row = modal.querySelector('.shedform-modal-row-' + name);
             if (row) row.style.display = visibleRows.indexOf(name) !== -1 ? '' : 'none';
         });
@@ -395,7 +403,7 @@
         // Conditions trigger row: show only for select/radio/checkbox
         var condTriggerRow = modal.querySelector('.shedform-modal-row-conditions-trigger');
         if (condTriggerRow) {
-            var triggerCapable = ['select', 'radio', 'checkbox'];
+            var triggerCapable = shedform_condition_trigger_types();
             condTriggerRow.style.display = triggerCapable.indexOf(type) !== -1 ? '' : 'none';
         }
 
@@ -417,7 +425,8 @@
 
         var ids = [
             'shedform-modal-label', 'shedform-modal-field-key', 'shedform-modal-placeholder',
-            'shedform-modal-options', 'shedform-modal-default-value'
+            'shedform-modal-options', 'shedform-modal-default-value',
+            'shedform-modal-url-param', 'shedform-modal-url-param-allow'
         ];
         ids.forEach(function (id) {
             var el = document.getElementById(id);
@@ -462,6 +471,9 @@
         // Clear validation rules
         var rulesContainer = document.getElementById('shedform-validation-rules');
         if (rulesContainer) rulesContainer.innerHTML = '';
+
+        // 拡張が、自分の項目を初期状態に戻せる
+        document.dispatchEvent(new CustomEvent('shedform:admin-field-reset'));
     }
 
     /* -------------------------------------------------------
@@ -635,11 +647,18 @@
             extrasObj = rawExtras || {};
         }
 
+        // 拡張が、保存済みの extras から、自分の項目を埋められる
+        document.dispatchEvent(new CustomEvent('shedform:admin-field-open', {
+            detail: { field: f, extras: extrasObj }
+        }));
+
         // 補足説明
         setVal('shedform-modal-description', extrasObj.description || '');
 
         // Default value (初期値)
         setVal('shedform-modal-default-value', extrasObj.default_value || f.default_value || '');
+        setVal('shedform-modal-url-param', extrasObj.url_param || '');
+        setVal('shedform-modal-url-param-allow', extrasObj.url_param_allow || '');
 
         if (f.field_type === 'file') {
             setVal('shedform-modal-file-max-size', extrasObj.max_file_size || '5');
@@ -670,7 +689,7 @@
             if (condDefault) condDefault.value = extrasObj.condition_default || '';
 
             // Conditions: populate UI for trigger types, preserve for others
-            var triggerTypes = ['select', 'radio', 'checkbox'];
+            var triggerTypes = shedform_condition_trigger_types();
             var condList = document.getElementById('shedform-conditions-list');
             if (condList) condList.innerHTML = '';
 
@@ -685,7 +704,7 @@
                 if (Array.isArray(extrasObj.conditions)) {
                     extrasObj.conditions.forEach(function (cond) {
                         var targetArr = Array.isArray(cond.targets) ? cond.targets : [];
-                        shedform_add_condition_row(cond.trigger_value || '', cond.action || 'show', targetArr);
+                        shedform_add_condition_row(cond.trigger_value || '', cond.action || 'show', targetArr, cond);
                     });
                 }
                 shedform_preserved_conditions = null;
@@ -796,6 +815,7 @@
         } else if (data.field_type === 'hidden') {
             var extras = {};
             if (defaultValue) extras.default_value = defaultValue;
+            shedform_collect_url_param(extras);
             if (Object.keys(extras).length > 0) {
                 data.extras = JSON.stringify(extras);
             }
@@ -820,7 +840,7 @@
             }
 
             // Conditions: collect from UI for trigger-capable types
-            var triggerTypes = ['select', 'radio', 'checkbox'];
+            var triggerTypes = shedform_condition_trigger_types();
             if (triggerTypes.indexOf(data.field_type) !== -1) {
                 var uiConditions = shedform_collect_conditions();
                 if (uiConditions.length > 0) {
@@ -831,6 +851,7 @@
             }
 
             if (defaultValue) extras.default_value = defaultValue;
+            shedform_collect_url_param(extras);
 
             if (Object.keys(extras).length > 0) {
                 data.extras = JSON.stringify(extras);
@@ -846,6 +867,18 @@
             }
             mergedExtras.description = descriptionVal;
             data.extras = JSON.stringify(mergedExtras);
+        }
+
+        // 拡張が、extras に自分のキーを足せる（detail.extras を直接変更する）。
+        // 値の検証は、サーバー側の shedform_sanitize_extra フィルターで行う。
+        var collectExtras = {};
+        if (data.extras) {
+            try { collectExtras = JSON.parse(data.extras); } catch (e) { collectExtras = {}; }
+        }
+        var collectDetail = { data: data, extras: collectExtras };
+        document.dispatchEvent(new CustomEvent('shedform:admin-field-collect', { detail: collectDetail }));
+        if (Object.keys(collectDetail.extras).length > 0) {
+            data.extras = JSON.stringify(collectDetail.extras);
         }
 
         return data;
@@ -1091,7 +1124,8 @@
     }
 
     // targetKeys: array of field_key strings (empty array for a new row)
-    function shedform_add_condition_row(triggerValue, action, targetKeys) {
+    // cond: 保存済みの条件の行（新規は未指定）。拡張が足した項目（op など）を、行に持たせるために渡す。
+    function shedform_add_condition_row(triggerValue, action, targetKeys, cond) {
         var container = document.getElementById('shedform-conditions-list');
         if (!container) return;
 
@@ -1174,7 +1208,22 @@
         delBtn.addEventListener('click', function () { item.remove(); });
         item.appendChild(delBtn);
 
+        item.shedformCondition = cond || {};
         container.appendChild(item);
+
+        // 拡張が、行に UI を足せる（detail.item: 行の要素、detail.cond: 保存済みの条件の行）。
+        document.dispatchEvent(new CustomEvent('shedform:admin-condition-row', {
+            detail: { item: item, cond: item.shedformCondition }
+        }));
+    }
+
+    // URL パラメーターの設定（名前と許可する値）を extras に入れる。対応する種類のときだけ。
+    function shedform_collect_url_param(extras) {
+        var name = getVal('shedform-modal-url-param').trim();
+        if (!name || !/^[A-Za-z0-9_\-]{1,64}$/.test(name)) return;
+        extras.url_param = name;
+        var allow = getVal('shedform-modal-url-param-allow').trim();
+        if (allow) extras.url_param_allow = allow;
     }
 
     function shedform_collect_conditions() {
@@ -1187,17 +1236,21 @@
             if (!triggerValue || !action) return;
 
             var tv = triggerValue.value.trim();
-            if (!tv) return;
 
             var targetKeys = [];
             targetCbs.forEach(function(cb) { if (cb.value) targetKeys.push(cb.value); });
             if (targetKeys.length === 0) return;
 
-            conditions.push({
-                trigger_value: tv,
-                action: action.value,
-                targets: targetKeys
-            });
+            // 拡張が、項目（op など）を足したり、値が空の行を有効にしたりできる。
+            //   detail.cond: 保存する条件の行、detail.skip: true なら保存しない
+            var detail = {
+                item: item,
+                cond: { trigger_value: tv, action: action.value, targets: targetKeys },
+                skip: !tv
+            };
+            document.dispatchEvent(new CustomEvent('shedform:admin-condition-collect', { detail: detail }));
+            if (detail.skip) return;
+            conditions.push(detail.cond);
         });
         return conditions;
     }
@@ -1453,8 +1506,14 @@
             var customCssEl = document.getElementById('shedform-custom-css');
             if (customCssEl) data.settings.custom_css = customCssEl.value;
 
+            // 送信したタイトル（完了時の入力欄の値ではなく、送った値で上部の表示を合わせる）
+            var sentTitle = titleEl ? titleEl.value.trim() : '';
             shedform_admin_ajax('shedform_save_settings', data, function (json) {
                 shedform_show_save_result(settingsBtn, json.success);
+                // 基本設定でタイトルを保存したときは、上部の表示も合わせる
+                if (json.success && sentTitle !== '') {
+                    shedform_title_apply(sentTitle);
+                }
             });
         }
 
@@ -1463,6 +1522,160 @@
             btn.addEventListener('click', function () {
                 settingsBtn = this;
                 shedform_do_save_settings();
+            });
+        });
+    }
+
+    /* -------------------------------------------------------
+     * フォームタイトル: 画面上部でのインライン編集（タイトルだけを保存する）
+     * ------------------------------------------------------- */
+    // 保存済みのタイトルを、見出し・編集欄・基本設定タブの入力欄にそろえる
+    function shedform_title_apply(title) {
+        var display = document.getElementById('shedform-title-display');
+        if (display) display.textContent = title;
+        var input = document.getElementById('shedform-title-input');
+        if (input) {
+            input.value = title;
+            input.setAttribute('data-saved', title);
+        }
+        var settingsInput = document.getElementById('shedform-form-title');
+        if (settingsInput) settingsInput.value = title;
+    }
+
+    function shedform_admin_init_title_editor() {
+        var editBtn   = document.getElementById('shedform-title-edit-btn');
+        var editor    = document.getElementById('shedform-title-editor');
+        var input     = document.getElementById('shedform-title-input');
+        var saveBtn   = document.getElementById('shedform-title-save-btn');
+        var cancelBtn = document.getElementById('shedform-title-cancel-btn');
+        var status    = document.getElementById('shedform-title-status');
+        var formIdEl  = document.getElementById('shedform-form-id');
+        if (!editBtn || !editor || !input || !saveBtn || !cancelBtn || !status || !formIdEl) return;
+
+        var i18n = (shedformAdmin && shedformAdmin.i18n) || {};
+        var saveLabel = saveBtn.textContent.trim();
+        var saving = false;
+
+        function savedTitle() { return input.getAttribute('data-saved') || ''; }
+        function isDirty() { return !editor.hidden && input.value.trim() !== savedTitle(); }
+
+        function setStatus(text, kind) {
+            status.textContent = text;
+            status.className = 'shedform-title-status' + (kind ? ' is-' + kind : '');
+        }
+
+        function openEditor() {
+            editor.hidden = false;
+            editBtn.setAttribute('aria-expanded', 'true');
+            editBtn.disabled = true;
+            setStatus('', '');
+            input.focus();
+            input.select();
+        }
+
+        function closeEditor() {
+            editor.hidden = true;
+            editBtn.setAttribute('aria-expanded', 'false');
+            editBtn.disabled = false;
+            editBtn.focus();
+        }
+
+        function refreshDirty() {
+            if (editor.hidden || saving) return;
+            if (isDirty()) {
+                setStatus(i18n.title_dirty || '', 'dirty');
+            } else {
+                setStatus('', '');
+            }
+        }
+
+        function setBusy(busy) {
+            saving = busy;
+            saveBtn.disabled = busy;
+            cancelBtn.disabled = busy;
+            input.disabled = busy;
+            saveBtn.textContent = busy ? (i18n.title_saving || '...') : saveLabel;
+        }
+
+        function save() {
+            if (saving) return;
+            var title = input.value.trim();
+            if (title === '') {
+                setStatus(i18n.title_empty || '', 'error');
+                input.focus();
+                return;
+            }
+            if (title === savedTitle()) {
+                // 変更がないときは、保存せずに閉じる
+                closeEditor();
+                setStatus('', '');
+                return;
+            }
+            setBusy(true);
+            setStatus('', '');
+
+            shedform_admin_ajax('shedform_save_form_title', { form_id: formIdEl.value, title: title }, function (json) {
+                setBusy(false);
+                if (json && json.success) {
+                    shedform_title_apply(json.data && json.data.title ? json.data.title : title);
+                    closeEditor();
+                    var d = new Date();
+                    var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+                    setStatus((i18n.title_saved || '') + ' ' + hh, 'success');
+                } else {
+                    var msg = (json && typeof json.data === 'string' && json.data) ? json.data : (i18n.title_error || '');
+                    setStatus(msg, 'error');
+                    input.focus();
+                }
+            });
+        }
+
+        editBtn.addEventListener('click', openEditor);
+        saveBtn.addEventListener('click', save);
+        cancelBtn.addEventListener('click', function () {
+            if (saving) return;
+            input.value = savedTitle();
+            setStatus('', '');
+            closeEditor();
+        });
+        input.addEventListener('input', refreshDirty);
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                save();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelBtn.click();
+            }
+        });
+
+        // 未保存のまま画面を離れるときは、確認する
+        window.addEventListener('beforeunload', function (e) {
+            if (isDirty()) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    }
+
+    /* -------------------------------------------------------
+     * 入力数の上限に達した記録を消す（通知の「記録を消す」ボタン）
+     * ------------------------------------------------------- */
+    function shedform_admin_init_input_limit_clear() {
+        document.querySelectorAll('.shedform-input-limit-notice .shedform-input-limit-clear').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var notice = btn.closest('.shedform-input-limit-notice');
+                if (!notice || btn.disabled) return;
+                btn.disabled = true;
+                shedform_admin_ajax('shedform_clear_input_limit_hit', { form_id: notice.getAttribute('data-form-id') }, function (json) {
+                    if (json && json.success) {
+                        notice.remove();
+                        shedform_admin_show_notice('記録を消しました。', 'success');
+                    } else {
+                        btn.disabled = false;
+                        shedform_admin_show_notice((json && typeof json.data === 'string' && json.data) ? json.data : shedformAdmin.i18n.error, 'error');
+                    }
+                });
             });
         });
     }

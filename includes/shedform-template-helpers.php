@@ -47,6 +47,122 @@ function shedform_resolve_dynamic_value( string $value ): string {
 }
 
 /**
+ * 現在のリクエストのクエリ（URL パラメーター）。値の検証は、使う側で行う。
+ */
+function shedform_get_query_params(): array {
+	return is_array( $_GET ) ? $_GET : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- front-end URL parameters; each value is sanitized and checked against an allow list before use
+}
+
+/**
+ * フィールドの「URL パラメーター」設定から、許可された初期値を返す。
+ *
+ * 設定: extras.url_param（クエリ名）・extras.url_param_allow（許可する値。カンマ区切り）。
+ * 許可する値が空のとき、select / radio / checkbox は選択肢の値を許可とする。text と hidden は、空なら任意の値を受け付ける。
+ * 許可にない値は、無視する（null を返す）。
+ *
+ * @param array $field フィールド（DB行）
+ * @param array $query クエリ（通常は shedform_get_query_params()）
+ * @return string|string[]|null 許可された値（checkbox は配列）。該当なしは null
+ */
+function shedform_url_param_value( array $field, array $query ) {
+	$type = (string) ( $field['field_type'] ?? '' );
+	if ( ! in_array( $type, array( 'text', 'select', 'radio', 'checkbox', 'hidden' ), true ) ) {
+		return null;
+	}
+	$extras = json_decode( $field['extras'] ?? '{}', true );
+	if ( ! is_array( $extras ) ) {
+		return null;
+	}
+	$name = (string) ( $extras['url_param'] ?? '' );
+	if ( '' === $name || ! preg_match( '/^[A-Za-z0-9_\-]{1,64}$/', $name ) || ! isset( $query[ $name ] ) ) {
+		return null;
+	}
+
+	$raw   = $query[ $name ];
+	$items = is_array( $raw ) ? $raw : ( 'checkbox' === $type ? explode( ',', (string) $raw ) : array( $raw ) );
+	$clean = array();
+	foreach ( array_slice( $items, 0, 20 ) as $item ) {
+		if ( ! is_scalar( $item ) ) {
+			continue;
+		}
+		$v = trim( sanitize_text_field( wp_unslash( (string) $item ) ) );
+		if ( '' !== $v && mb_strlen( $v ) <= 200 ) {
+			$clean[] = $v;
+		}
+	}
+
+	$allow = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $extras['url_param_allow'] ?? '' ) ) ), 'strlen' ) );
+	if ( empty( $allow ) && in_array( $type, array( 'select', 'radio', 'checkbox' ), true ) ) {
+		$options = json_decode( $field['options'] ?? '[]', true );
+		foreach ( is_array( $options ) ? $options : array() as $opt ) {
+			if ( is_array( $opt ) && isset( $opt['value'] ) && '' !== (string) $opt['value'] ) {
+				$allow[] = (string) $opt['value'];
+			}
+		}
+		// 許可する値がない（選択肢がない）ときは、何も受け付けない
+		if ( empty( $allow ) ) {
+			return null;
+		}
+	}
+	if ( ! empty( $allow ) ) {
+		$clean = array_values( array_filter( $clean, fn( $v ) => in_array( $v, $allow, true ) ) );
+	}
+	if ( empty( $clean ) ) {
+		return null;
+	}
+	return 'checkbox' === $type ? array_values( array_unique( $clean ) ) : $clean[0];
+}
+
+/**
+ * フィールドの初期値を求める。
+ *
+ * 入力済みの値があればそれを使う。なければ、URL パラメーター（許可された値のみ）、次に初期値（動的変数を解決）。
+ *
+ * @param array $field  フィールド（DB行）
+ * @param array $values 入力済みの値（field_key => 値）
+ * @param array $query  クエリ
+ * @return string|array
+ */
+function shedform_initial_field_value( array $field, array $values, array $query ) {
+	$key  = (string) ( $field['field_key'] ?? '' );
+	$type = (string) ( $field['field_type'] ?? '' );
+	$val  = $values[ $key ] ?? '';
+	if ( '' !== $val || ! in_array( $type, array( 'text', 'select', 'radio', 'checkbox' ), true ) ) {
+		return $val;
+	}
+	$from_url = shedform_url_param_value( $field, $query );
+	if ( null !== $from_url ) {
+		return $from_url;
+	}
+	$extras      = json_decode( $field['extras'] ?? '{}', true );
+	$default_val = $field['default_value'] ?? ( is_array( $extras ) ? ( $extras['default_value'] ?? '' ) : '' );
+	return '' !== $default_val ? shedform_resolve_dynamic_value( (string) $default_val ) : '';
+}
+
+/**
+ * 条件分岐の表示状態を求めるための値。入力済みの値に、初期値（URL パラメーター・初期値）を補う。
+ *
+ * 初めて表示するとき、URL パラメーターで選択済みの起点に合わせて、最初から正しい表示状態にする。
+ *
+ * @param array $fields フォームの全フィールド（DB行）
+ * @param array $values 入力済みの値
+ * @return array
+ */
+function shedform_initial_values( array $fields, array $values ): array {
+	$query = shedform_get_query_params();
+	foreach ( $fields as $field ) {
+		if ( ! in_array( (string) ( $field['field_type'] ?? '' ), array( 'select', 'radio', 'checkbox' ), true ) ) {
+			continue;
+		}
+		$initial = shedform_initial_field_value( $field, $values, $query );
+		if ( '' !== $initial && array() !== $initial ) {
+			$values[ (string) $field['field_key'] ] = $initial;
+		}
+	}
+	return $values;
+}
+
+/**
  * フィールドの入力要素をレンダリングする
  */
 function shedform_render_field_input( array $field, array $values, array $errors ): void {
@@ -58,13 +174,21 @@ function shedform_render_field_input( array $field, array $values, array $errors
 	$extras     = json_decode( $field['extras'] ?? '{}', true ) ?: [];
 	$val        = $values[ $key ] ?? '';
 
-	// 初回表示時: 値が空なら default_value を動的変数で解決
-	if ( $val === '' && in_array( $type, [ 'text', 'select', 'radio', 'checkbox' ], true ) ) {
-		$default_val = $field['default_value'] ?? $extras['default_value'] ?? '';
-		if ( $default_val !== '' ) {
-			$val = shedform_resolve_dynamic_value( $default_val );
-		}
+	// 本体にない種類（拡張が追加した種類）は、拡張が描画する
+	if ( ! in_array( $type, shedform_core_field_types(), true ) ) {
+		/**
+		 * 拡張が追加したフィールドの種類を描画する。
+		 *
+		 * @param array $field  フィールド（DB行）
+		 * @param array $values 入力値
+		 * @param array $errors エラー
+		 */
+		do_action( 'shedform_render_field_' . sanitize_key( $type ), $field, $values, $errors );
+		return;
 	}
+
+	// 初回表示時: 値が空なら、URL パラメーター（許可された値のみ）、次に default_value（動的変数を解決）
+	$val = shedform_initial_field_value( $field, $values, shedform_get_query_params() );
 
 	// 条件分岐
 	$conditions      = $extras['conditions'] ?? [];

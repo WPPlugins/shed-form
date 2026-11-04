@@ -21,6 +21,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			add_action( 'wp_ajax_shedform_delete_field', array( self::class, 'ajax_delete_field' ) );
 			add_action( 'wp_ajax_shedform_sort_fields', array( self::class, 'ajax_sort_fields' ) );
 			add_action( 'wp_ajax_shedform_save_settings', array( self::class, 'ajax_save_settings' ) );
+			add_action( 'wp_ajax_shedform_save_form_title', array( self::class, 'ajax_save_form_title' ) );
+			add_action( 'wp_ajax_shedform_clear_input_limit_hit', 'shedform_ajax_clear_input_limit_hit' );
 			add_action( 'wp_ajax_shedform_save_mail_settings', array( self::class, 'ajax_save_mail_settings' ) );
 			add_action( 'wp_ajax_shedform_add_row', array( self::class, 'ajax_add_row' ) );
 			add_action( 'wp_ajax_shedform_delete_row', array( self::class, 'ajax_delete_row' ) );
@@ -194,12 +196,18 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'ajax_url'  => admin_url( 'admin-ajax.php' ),
 				'admin_url' => admin_url( 'admin.php' ),
 				'nonce'     => wp_create_nonce( 'shedform_admin_nonce' ),
+				'condition_trigger_types' => shedform_filter_condition_trigger_types( array( 'select', 'radio', 'checkbox' ) ),
 				'i18n'     => array(
 					'confirm_delete'       => __( 'このフィールドを削除しますか？', 'shed-form' ),
 					'confirm_delete_form'  => __( 'このフォームを削除しますか？', 'shed-form' ),
 					'confirm_delete_row'   => __( 'この行と含まれるフィールドを削除しますか？', 'shed-form' ),
 					'column_overflow'      => __( 'フィールド数が列数を超えています。先にフィールドを移動または削除してください。', 'shed-form' ),
 					'saved'                => __( '保存しました。', 'shed-form' ),
+					'title_saving'         => __( '保存中...', 'shed-form' ),
+					'title_saved'          => __( '✓ タイトルを保存しました', 'shed-form' ),
+					'title_dirty'          => __( '未保存の変更があります。「タイトルを保存」を押すと確定します。', 'shed-form' ),
+					'title_error'          => __( '✗ タイトルを保存できませんでした', 'shed-form' ),
+					'title_empty'          => __( 'タイトルを入力してください。', 'shed-form' ),
 					'error'                => __( 'エラーが発生しました。', 'shed-form' ),
 					'confirm_resend'       => __( 'このメールを再送信しますか？', 'shed-form' ),
 					'ajax_test_checking'   => __( '確認中...', 'shed-form' ),
@@ -291,6 +299,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'file'     => __( 'ファイル添付', 'shed-form' ),
 			'hidden'   => __( '隠し項目', 'shed-form' ),
 			);
+			// 拡張がフィールドの種類を足せる（本体の種類は変えられない）
+			$field_types = shedform_filter_field_types( $field_types );
 
 			$preview_url = add_query_arg( array(
 				'shedform_preview' => '1',
@@ -477,16 +487,33 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 								array_map( 'sanitize_key', (array) ( $cond['targets'] ?? array() ) )
 							) );
 							$trigger_value = sanitize_text_field( (string) ( $cond['trigger_value'] ?? '' ) );
-							if ( '' === $trigger_value || empty( $targets ) ) {
+							if ( empty( $targets ) ) {
 								continue;
 							}
-							$clean_conds[] = array(
+							$clean_cond = array(
 								'trigger_value' => $trigger_value,
 								'action'        => $action,
 								'targets'       => $targets,
 							);
+							// 拡張が、条件の行に項目（演算子など）を足せる（本体の項目は変えられない）。検証は拡張の責任。
+							$filtered_cond = apply_filters( 'shedform_sanitize_condition', $clean_cond, $cond );
+							$final_cond   = is_array( $filtered_cond ) ? $clean_cond + $filtered_cond : $clean_cond;
+							// 値が空の行は、拡張が演算子（空かどうか、など）を付けた場合だけ保存する
+							if ( '' === $trigger_value && empty( $final_cond['op'] ) ) {
+								continue;
+							}
+							$clean_conds[] = $final_cond;
 						}
 						$extras_clean[ $ek ] = $clean_conds;
+					} elseif ( 'url_param' === $ek ) {
+						// URL パラメーター名: 英数字・ハイフン・アンダースコアのみ（それ以外は保存しない）
+						$shedform_up = sanitize_text_field( (string) $ev );
+						if ( preg_match( '/^[A-Za-z0-9_\-]{1,64}$/', $shedform_up ) ) {
+							$extras_clean[ $ek ] = $shedform_up;
+						}
+					} elseif ( null !== ( $shedform_custom_extra = apply_filters( 'shedform_sanitize_extra', null, $ek, $ev, $field_type ) ) ) {
+						// 拡張が、自分のキーを検証して返した値（本体は、そのまま保存する）
+						$extras_clean[ $ek ] = $shedform_custom_extra;
 					} elseif ( 'zipcode_targets' === $ek && is_array( $ev ) ) {
 						// 郵便番号ターゲット: 値はフィールドキー
 						$clean_zip = array();
@@ -568,6 +595,38 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			Shedform_Field_Manager::update_sort_order( $order );
 
 			wp_send_json_success();
+		}
+
+		/**
+		 * Save the form title only (inline editor at the top of the form edit screen).
+		 */
+		public static function ajax_save_form_title(): void {
+			check_ajax_referer( 'shedform_admin_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( __( '権限がありません。', 'shed-form' ), 403 );
+			}
+
+			$form_id = absint( $_POST['form_id'] ?? 0 );
+			$form    = $form_id > 0 ? Shedform_Form_Manager::get( $form_id ) : null;
+			if ( ! $form ) {
+				wp_send_json_error( __( 'フォームが見つかりません。', 'shed-form' ), 404 );
+			}
+
+			$title = trim( sanitize_text_field( wp_unslash( $_POST['title'] ?? '' ) ) );
+			if ( '' === $title ) {
+				wp_send_json_error( __( 'タイトルを入力してください。', 'shed-form' ) );
+			}
+			if ( mb_strlen( $title ) > 200 ) {
+				wp_send_json_error( __( 'タイトルは200文字以内で入力してください。', 'shed-form' ) );
+			}
+
+			// 変更がないときは、更新せずに成功として返す
+			if ( $title !== (string) $form['title'] && ! Shedform_Form_Manager::update( $form_id, array( 'title' => $title ) ) ) {
+				wp_send_json_error( __( 'タイトルを保存できませんでした。', 'shed-form' ) );
+			}
+
+			wp_send_json_success( array( 'title' => $title ) );
 		}
 
 		/**

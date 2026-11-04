@@ -37,6 +37,16 @@ delete_option( 'shedform_turnstile_secret_key' );
 delete_option( 'shedform_turnstile_enabled' );
 // 旧プレフィックスから移行されたオプション
 delete_option( 'shedform_settings' );
+// サーバーの入力数の上限に達した記録と、その書き込みを制限する一時データ
+delete_option( 'shedform_input_limit_hits' );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- bulk transient cleanup in uninstall context; no WP API for LIKE-pattern deletion
+$wpdb->query(
+	$wpdb->prepare(
+		"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $wpdb->options is a core table name, not user input
+		$wpdb->esc_like( '_transient_shedform_ilh_' ) . '%',
+		$wpdb->esc_like( '_transient_timeout_shedform_ilh_' ) . '%'
+	)
+);
 
 // アップロードディレクトリを削除
 $shedform_upload_dir = wp_upload_dir();

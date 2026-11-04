@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.12.6
+Stable tag: 1.13.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,15 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.13.0 =
+* New: The recipient (To) of the admin notification email accepts several addresses separated by commas. Only valid addresses are used and duplicates are removed. Previously, entering more than one made the email fail to send.
+* New: URL parameters can pre-fill fields, restricted to an allow-list. In a field's settings, set a parameter name and the values it may accept. Values that are not allowed are ignored.
+* New: The form title can be edited and saved from the top of the form edit screen.
+* New: A notice appears on the form edit screen when Cloudflare Turnstile is turned on for a form but is not actually protecting it (the Shed Turnstile plugin is inactive or its keys are not set).
+* New: When the server's `max_input_vars` limit is reached, Shed Form now refuses the submission instead of silently dropping fields, and shows a single notice in the admin with an estimate of the form's size.
+* New: Extension points (filters, actions and a JavaScript API) so that add-ons can change mail settings, button labels, the completion message and redirect, condition operators, field types and the admin tabs. Existing forms behave as before.
+* Fix: A field whose key matches a WordPress public query variable (for example `name`, `s` or `page`) no longer makes the form submission return a 404 error.
 
 = 1.12.6 =
 * Fix: Conditional logic: when several conditions on the same trigger field point at the same field (the usual way to show a field for more than one value), that field stayed hidden whatever value was chosen. It is now shown when any of those values is selected. Conditions with a single value behave as before.
@@ -453,6 +462,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.13.0 =
+Adds multiple recipients in To, a URL parameter allow-list, form title editing, and fixes submissions failing with a 404 when a field key is a WordPress reserved word such as `name`. Existing forms need no changes.
 
 = 1.12.6 =
 Fixes conditional logic when one field is meant to appear for more than one value. Existing forms need no changes.

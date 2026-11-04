@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.12.6
+ * Version:     1.13.0
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -17,7 +17,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.12.6' );
+define( 'SHEDFORM_VERSION', '1.13.0' );
+// 拡張ポイント（アドオン用のフィルター・アクション）の版。アドオンは、これで、必要な拡張ポイントがあるかを判定する。
+define( 'SHEDFORM_EXTENSION_API', 3 );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHEDFORM_URL', plugin_dir_url( __FILE__ ) );
 
@@ -345,6 +347,17 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/class-shedform-row-manager.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-field-manager.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-form-manager.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-hooks.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-request.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-input-limit.php';
+	// フォームを削除したときは、入力数の上限に達した記録も消す
+	add_action( 'shedform_form_deleted', 'shedform_forget_input_limit_hits' );
+	// 入力欄の名前が、WordPress の公開クエリ変数（name・s など）と同じでも、送信が 404 にならないようにする
+	add_filter( 'query_vars', 'shedform_hide_post_query_vars', 99 );
+	add_filter( 'request', 'shedform_restore_post_query_vars', 1 );
+	// 保険: 何らかの理由で request フィルターが呼ばれなくても、後続のフックで、必ず元に戻す（2 回目以降は何もしない）
+	add_action( 'parse_request', 'shedform_restore_post_query_vars', 0 );
+	add_action( 'wp', 'shedform_restore_post_query_vars', 0 );
 	require_once SHEDFORM_DIR . 'includes/shedform-conditions.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-validator.php';
 	require_once SHEDFORM_DIR . 'includes/class-shedform-mailer.php';
@@ -576,6 +589,46 @@ function shedform_turnstile_enabled( int $form_id ): bool {
 }
 
 /**
+ * Turnstile を ON にしているのに、実際には保護されていない理由を返す
+ *
+ * @param string $setting     フォームの turnstile_enabled の値
+ * @param bool   $plugin_on   Shed Turnstile が有効か
+ * @param bool   $configured  キーが両方設定されているか
+ * @return string ''（問題なし／ON にしていない）|'plugin_missing'|'not_configured'
+ */
+function shedform_turnstile_gap( string $setting, bool $plugin_on, bool $configured ): string {
+	if ( '1' !== $setting ) {
+		return '';
+	}
+	if ( ! $plugin_on ) {
+		return 'plugin_missing';
+	}
+	return $configured ? '' : 'not_configured';
+}
+
+/**
+ * 指定フォームで Turnstile が ON なのに保護されていないとき、管理画面の警告を出す
+ */
+function shedform_render_turnstile_gap_notice( int $form_id ): void {
+	$gap = shedform_turnstile_gap(
+		(string) Shedform_Settings::get( $form_id, 'turnstile_enabled', '0' ),
+		function_exists( 'shedturn_is_configured' ),
+		function_exists( 'shedturn_is_configured' ) && shedturn_is_configured()
+	);
+	if ( '' === $gap ) {
+		return;
+	}
+	$message = 'plugin_missing' === $gap
+		? __( 'このフォームは Turnstile を有効にしていますが、「Shed Turnstile」プラグインが有効化されていないため、Turnstile による保護は動いていません。', 'shed-form' )
+		: __( 'このフォームは Turnstile を有効にしていますが、Site Key / Secret Key が設定されていないため、Turnstile による保護は動いていません。', 'shed-form' );
+	echo '<div class="notice notice-error inline"><p>' . esc_html( $message );
+	if ( 'not_configured' === $gap ) {
+		echo ' <a href="' . esc_url( admin_url( 'options-general.php?page=shedturn-settings' ) ) . '">' . esc_html__( 'Shed Turnstile 設定', 'shed-form' ) . '</a>';
+	}
+	echo '</p></div>';
+}
+
+/**
  * Turnstile トークンをサーバー側で検証する
  *
  * @param string $token Turnstileレスポンストークン
@@ -726,6 +779,11 @@ function shedform_save_submission( int $form_id, array $fields, array $values, s
 			continue;
 		}
 
+		// 値を持たない種類（拡張が追加した表示専用の種類）は保存しない
+		if ( shedform_is_display_only_field( $field ) ) {
+			continue;
+		}
+
 		// 条件分岐で非表示になったフィールドは保存しない
 		if ( in_array( $key, $hidden_keys, true ) ) {
 			continue;
@@ -748,6 +806,15 @@ function shedform_save_submission( int $form_id, array $fields, array $values, s
 			array( '%d', '%s', '%s', '%s', '%s' )
 		);
 	}
+
+	/**
+	 * 送信内容を保存した直後に呼ばれる。
+	 *
+	 * @param int   $submission_id 送信履歴ID
+	 * @param int   $form_id       フォームID
+	 * @param array $values        送信値
+	 */
+	do_action( 'shedform_submission_saved', $submission_id, $form_id, $values );
 
 	return $submission_id;
 }

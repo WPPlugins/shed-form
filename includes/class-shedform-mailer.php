@@ -66,13 +66,22 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 		 * 管理者通知メールを送信する
 		 */
 		public function send_admin_notification(): bool {
-			$settings = Shedform_Settings::get_all( $this->form_id );
+			$settings = shedform_filter_mail_settings( Shedform_Settings::get_all( $this->form_id ), $this->form_id, $this->values, 'admin' );
 
-			$to = ! empty( $settings['admin_email_to'] )
+			$to_raw = ( ! empty( $settings['admin_email_to'] ) && is_string( $settings['admin_email_to'] ) )
 				? $settings['admin_email_to']
-				: get_option( 'admin_email' );
-			$to = str_replace( array( "\r", "\n" ), '', $to );
-			if ( ! is_email( $to ) ) {
+				: (string) get_option( 'admin_email' );
+			// カンマ区切りで、複数の宛先を指定できる。正しいメールアドレスだけを使い、重複は取り除く（1 つだけなら、従来と同じ）。
+			$to_list = array_values(
+				array_unique(
+					array_filter(
+						array_map( 'trim', explode( ',', str_replace( array( "\r", "\n" ), '', $to_raw ) ) ),
+						'is_email'
+					)
+				)
+			);
+			$to = implode( ', ', $to_list );
+			if ( empty( $to_list ) ) {
 				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 					error_log( sprintf( '[Shed Form] Invalid admin_email_to for form_id=%d', $this->form_id ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				}
@@ -134,7 +143,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				}
 			}
 
-			$result = wp_mail( $to, $subject, $body, $headers, $this->attachments );
+			$result = wp_mail( $to_list, $subject, $body, $headers, $this->attachments );
 
 			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
@@ -166,7 +175,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 		 * 自動返信メールを送信する
 		 */
 		public function send_auto_reply(): bool {
-			$settings = Shedform_Settings::get_all( $this->form_id );
+			$settings = shedform_filter_mail_settings( Shedform_Settings::get_all( $this->form_id ), $this->form_id, $this->values, 'reply' );
 
 			// TO: 設定値のテンプレート変数を展開、未設定なら最初のemailフィールド
 			$to = ! empty( $settings['reply_email_to'] )
@@ -333,8 +342,8 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				$type = $field['field_type'] ?? '';
 				$key  = $field['field_key'] ?? '';
 
-				// hiddenフィールドはスキップ
-				if ( $type === 'hidden' ) {
+				// hiddenフィールドと、値を持たない種類（表示専用）はスキップ
+				if ( $type === 'hidden' || shedform_is_display_only_field( $field ) ) {
 					continue;
 				}
 

@@ -138,6 +138,17 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				wp_die( esc_html__( 'セキュリティエラー', 'shed-form' ), 403 );
 			}
 
+			// サーバーの入力数の上限（max_input_vars）に達していたら、入力が捨てられた可能性があるため、受け付けない。
+			// （PHP は、超えた分を、エラーなしで捨てるため、後ろの項目が、気づかれずに失われるのを防ぐ。）
+			$shedform_received = shedform_count_post_vars( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above; only the number of variables is counted
+			$shedform_limit    = shedform_input_limit();
+			if ( shedform_post_input_truncated( $shedform_received, $shedform_limit ) ) {
+				shedform_record_input_limit_hit( $form_id, $shedform_received, $shedform_limit );
+				$limit_msg = __( '入力項目が多すぎて、サーバーの設定の上限を超えたため、送信できませんでした。お手数ですが、このサイトの管理者にご連絡ください。', 'shed-form' );
+				self::render_input( $form_id, $fields, array( 'general' => $limit_msg ), array(), $rows, $settings );
+				return;
+			}
+
 			// ハニーポットチェック: ボットが非表示フィールドを埋めていれば強制ブロック（ユーザーには成功に見せるサイレントブロック）
 			$honeypot_triggered = '' !== sanitize_text_field( wp_unslash( $_POST['shedform_confirm_name'] ?? '' ) );
 
@@ -170,6 +181,9 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				$turnstile_token = sanitize_text_field( wp_unslash( $_POST['cf-turnstile-response'] ?? '' ) );
 
 				if ( empty( $turnstile_token ) ) {
+					if ( function_exists( 'shedturn_note_empty_token' ) ) {
+						shedturn_note_empty_token( shedform_get_client_ip() );
+					}
 					$turnstile_error = Shedform_Settings::get( $form_id, 'error_turnstile' )
 						?: esc_html__( 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。', 'shed-form' );
 					self::render_input( $form_id, $fields, array( 'general' => $turnstile_error ), $raw_data, $rows, $settings );
@@ -371,7 +385,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			// ブロック → サイレント完了（メール送信なし）
 			if ( 'block' === $spam_action ) {
 				shedform_cleanup_uploaded_files( $values, $fields );
-				self::render_complete( $form_id, $complete_msg );
+				self::render_complete( $form_id, $complete_msg, '', $values, $submission_id );
 				return;
 			}
 
@@ -384,7 +398,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				) );
 				shedform_send_gchat_notification( $form_id, $mailer, 'hold', $submission_id, $spam_score );
 				shedform_send_line_notification( $form_id, $mailer, 'hold', $submission_id, $spam_score );
-				self::render_complete( $form_id, $complete_msg );
+				self::render_complete( $form_id, $complete_msg, '', $values, $submission_id );
 				return;
 			}
 
@@ -411,7 +425,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			// メール送信完了後にアップロードファイルを削除
 			shedform_cleanup_uploaded_files( $values, $fields );
 
-			self::render_complete( $form_id, $complete_msg, $serial );
+			self::render_complete( $form_id, $complete_msg, $serial, $values, $submission_id );
 		}
 
 		/**
@@ -520,6 +534,11 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 					continue;
 				}
 
+				// 値を持たない種類（拡張が追加した表示専用の種類）は、値を作らない
+				if ( shedform_is_display_only_field( $field ) ) {
+					continue;
+				}
+
 				// consent / radio は未選択時に$_POSTに含まれないため常にセット
 				if ( $type === 'consent' || $type === 'radio' ) {
 					$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
@@ -584,7 +603,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				$key  = $field['field_key'];
 				$type = $field['field_type'];
 
-				if ( $type === 'file' ) {
+				if ( $type === 'file' || shedform_is_display_only_field( $field ) ) {
 					continue;
 				}
 
@@ -618,6 +637,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			$required_text  = $settings['required_text'] ?? '必須';
 			$optional_text  = $settings['optional_text'] ?? '任意';
 			$fields_by_row  = self::group_fields_by_row( $fields );
+			$settings       = shedform_filter_submit_labels( $settings, $form_id, $values );
 			include SHEDFORM_DIR . 'templates/form-input.php';
 		}
 
@@ -628,13 +648,16 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			$layout_style  = $settings['layout_style'] ?? 'table';
 			$label_width   = $settings['label_width'] ?? '30%';
 			$fields_by_row = self::group_fields_by_row( $fields );
+			$settings      = shedform_filter_submit_labels( $settings, $form_id, $values );
 			include SHEDFORM_DIR . 'templates/form-confirm.php';
 		}
 
 		/**
 		 * 完了画面をレンダリングする
 		 */
-		private static function render_complete( int $form_id, string $complete_message, string $serial = '' ): void {
+		private static function render_complete( int $form_id, string $complete_message, string $serial = '', array $values = [], int $submission_id = 0 ): void {
+			$complete_message = shedform_filter_complete_message( $complete_message, $form_id, $values );
+			$redirect_url     = shedform_filter_complete_redirect_url( $form_id, $values, $submission_id );
 			// 受付番号を末尾に自動追加
 			if ( ! empty( $serial ) ) {
 				$complete_message .= sprintf(

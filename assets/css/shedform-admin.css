@@ -731,3 +731,54 @@
 @keyframes shedform-spin {
     to { transform: rotate(360deg); }
 }
+
+/* Form title: inline editor (form edit screen) */
+.shedform-edit-heading .shedform-title-edit-btn {
+    margin-left: 10px;
+    vertical-align: middle;
+}
+.shedform-title-status {
+    display: inline-block;
+    margin-left: 12px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    vertical-align: middle;
+}
+.shedform-title-status:empty {
+    display: none;
+}
+.shedform-title-status.is-success {
+    background: #00a32a;
+    color: #fff;
+}
+.shedform-title-status.is-error {
+    background: #d63638;
+    color: #fff;
+}
+.shedform-title-status.is-dirty {
+    background: #fcf0d4;
+    color: #6d4c00;
+    border: 1px solid #dba617;
+}
+.shedform-title-editor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 14px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid #2271b1;
+    border-radius: 4px;
+}
+.shedform-title-editor[hidden] {
+    display: none;
+}
+.shedform-title-editor label {
+    font-weight: 600;
+}
+.shedform-title-editor input[type="text"] {
+    min-width: 280px;
+}

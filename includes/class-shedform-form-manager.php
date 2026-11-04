@@ -137,6 +137,15 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 			// Delete the form itself.
 			$result = $wpdb->delete( $forms_table, array( 'id' => $form_id ), array( '%d' ) );
 
+			if ( $result ) {
+				/**
+				 * フォームを削除した直後に呼ばれる（拡張が、自分のデータを消すため）。
+				 *
+				 * @param int $form_id 削除したフォームのID
+				 */
+				do_action( 'shedform_form_deleted', $form_id );
+			}
+
 			return (bool) $result;
 		}
 
@@ -250,6 +259,14 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 					array( '%d', '%s', '%s' )
 				);
 			}
+
+			/**
+			 * フォームを複製した直後に呼ばれる（拡張が、自分のデータを複製するため）。
+			 *
+			 * @param int $source_form_id 複製元のフォームID
+			 * @param int $new_form_id    複製したフォームのID
+			 */
+			do_action( 'shedform_form_duplicated', $source_form_id, $new_form_id );
 
 			return $new_form_id;
 		}

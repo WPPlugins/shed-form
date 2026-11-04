@@ -77,9 +77,15 @@ if ( $shedform_max_w !== '' ) {
 			$hf_key = $hf['field_key'];
 			$hf_val = $values[ $hf_key ] ?? '';
 			if ( empty( $hf_val ) ) {
-				$hf_extras  = json_decode( $hf['extras'] ?? '{}', true ) ?: [];
-				$hf_default = $hf['default_value'] ?? $hf_extras['default_value'] ?? '';
-				$hf_val     = shedform_resolve_dynamic_value( $hf_default );
+				// URL パラメーター（許可された値のみ）、なければ初期値
+				$hf_url = shedform_url_param_value( $hf, shedform_get_query_params() );
+				if ( is_string( $hf_url ) ) {
+					$hf_val = $hf_url;
+				} else {
+					$hf_extras  = json_decode( $hf['extras'] ?? '{}', true ) ?: [];
+					$hf_default = $hf['default_value'] ?? $hf_extras['default_value'] ?? '';
+					$hf_val     = shedform_resolve_dynamic_value( $hf_default );
+				}
 			}
 		?>
 			<input type="hidden" name="<?php echo esc_attr( $hf_key ); ?>" value="<?php echo esc_attr( $hf_val ); ?>">
@@ -101,7 +107,8 @@ if ( $shedform_max_w !== '' ) {
 		// 値なし → action='show' ターゲットは非表示、action='hide' ターゲットは表示（初回ロード）
 		// 値あり → 実際の値でマッチング評価（確認画面→戻るで正しく復元）
 		$_sf_condition_state = []; // field_key => true（非表示）| false（表示）
-		foreach ( shedform_compute_condition_visibility( $fields, $values ) as $_sf_tgt => $_sf_visible ) {
+		// URL パラメーター・初期値で選択済みの起点も、最初から表示状態に反映する
+		foreach ( shedform_compute_condition_visibility( $fields, shedform_initial_values( $fields, $values ) ) as $_sf_tgt => $_sf_visible ) {
 			$_sf_condition_state[ $_sf_tgt ] = ! $_sf_visible;
 		}
 

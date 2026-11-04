@@ -13,7 +13,20 @@
 		});
 	};
 
+	// 拡張向けの公開 API。条件の演算子を登録できる。
+	//   window.shedform.registerOperator(name, function (selected, cond) { return true|false; })
+	// selected: 起点フィールドの選択値（文字列の配列）、cond: 条件の行。
+	var shedformOperators = {};
+	var shedformReevaluate = null;
+	window.shedform = window.shedform || {};
+	window.shedform.registerOperator = function (name, fn) {
+		if (typeof name !== 'string' || !/^[a-z][a-z0-9_]*$/.test(name) || typeof fn !== 'function') return;
+		shedformOperators[name] = fn;
+		if (shedformReevaluate) shedformReevaluate();
+	};
+
 	document.addEventListener('DOMContentLoaded', function () {
+		shedform_init_complete_redirect();
 		shedform_init_expiry_guard();
 		shedform_init_double_submit_guard();
 		shedform_init_zipcode();
@@ -299,8 +312,16 @@
 			});
 		}
 
+		// 拡張が window.shedform.hiddenTriggerAsEmpty を true にしたとき、隠れている起点は「空」として評価する
+		function isHiddenTrigger(t) {
+			if (!window.shedform.hiddenTriggerAsEmpty) return false;
+			var wrap = t.el.closest('[data-shedform-field]');
+			return !!wrap && wrap.style.display === 'none';
+		}
+
 		function selectedValues(t) {
 			var el = t.el;
+			if (isHiddenTrigger(t)) return [];
 			if (t.isGroup && t.childInputs && t.childInputs.length > 0) {
 				return checkedValues(t.childInputs[0].name);
 			}
@@ -320,13 +341,20 @@
 			updateRowVisibility(wrap);
 		}
 
-		function evaluate() {
+		function evaluatePass() {
 			var state = {};
 			triggers.forEach(function (t) {
 				var selected = selectedValues(t);
 				t.conditions.forEach(function (cond) {
 					if (!cond || !Array.isArray(cond.targets)) return;
 					var matched = selected.indexOf(String(cond.trigger_value)) !== -1;
+					if (typeof cond.op === 'string' && typeof shedformOperators[cond.op] === 'function') {
+						try {
+							matched = !!shedformOperators[cond.op](selected, cond);
+						} catch (e) {
+							matched = false;
+						}
+					}
 					cond.targets.forEach(function (fieldKey) {
 						var s = state[fieldKey] || (state[fieldKey] = { hide: false, groups: {} });
 						if (cond.action === 'show' || cond.action === undefined) {
@@ -337,14 +365,41 @@
 					});
 				});
 			});
+			var visibility = {};
 			Object.keys(state).forEach(function (fieldKey) {
 				var s = state[fieldKey];
 				var visible = !s.hide;
 				Object.keys(s.groups).forEach(function (g) {
 					if (!s.groups[g]) visible = false;
 				});
+				visibility[fieldKey] = visible;
 				apply(fieldKey, visible);
 			});
+			return visibility;
+		}
+
+		function evaluate() {
+			// 隠れた起点を空として扱うときは、表示状態が変わらなくなるまで繰り返す（入れ子の分岐）
+			var visibility = evaluatePass();
+			if (window.shedform.hiddenTriggerAsEmpty) {
+				for (var i = 0; i <= triggers.length; i++) {
+					var before = JSON.stringify(visibility);
+					visibility = evaluatePass();
+					if (JSON.stringify(visibility) === before) break;
+				}
+			}
+
+			// 評価の後に通知する。拡張は、ボタンの文言の切り替えなどに使う。
+			//   detail.visibility: フィールドキー => 表示するか（条件の対象のみ）
+			//   detail.values: 起点の入力名 => 選択値（文字列の配列）
+			var values = {};
+			triggers.forEach(function (t) {
+				var name = (t.isGroup && t.childInputs && t.childInputs.length > 0) ? t.childInputs[0].name : t.el.name;
+				if (name) values[name] = selectedValues(t);
+			});
+			document.dispatchEvent(new CustomEvent('shedform:conditions-evaluated', {
+				detail: { visibility: visibility, values: values }
+			}));
 		}
 
 		triggers.forEach(function (t) {
@@ -356,6 +411,21 @@
 				t.el.addEventListener('change', evaluate);
 			}
 		});
+		shedformReevaluate = evaluate;
 		evaluate();
+	}
+
+	// 完了画面に遷移先が指定されているときは、同じサイトの URL にだけ移動する（サーバー側でも検証済み）。
+	function shedform_init_complete_redirect() {
+		var el = document.querySelector('.shedform-step-complete[data-shedform-redirect]');
+		if (!el) return;
+		var target;
+		try {
+			target = new URL(el.getAttribute('data-shedform-redirect'), window.location.href);
+		} catch (e) {
+			return;
+		}
+		if (target.origin !== window.location.origin) return;
+		window.location.assign(target.href);
 	}
 })();
