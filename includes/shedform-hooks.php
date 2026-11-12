@@ -90,7 +90,16 @@ function shedform_filter_condition_trigger_types( array $types ): array {
  */
 function shedform_filter_mail_settings( array $settings, int $form_id, array $values, string $kind ): array {
 	$filtered = apply_filters( 'shedform_mail_settings', $settings, $form_id, $values, $kind );
-	return is_array( $filtered ) ? $filtered : $settings;
+	if ( ! is_array( $filtered ) ) {
+		return $settings;
+	}
+	// 文字列だった設定は、文字列のまま使う（型の違う値は、元の値に戻す）。メールの組み立てが、型エラーで止まらないようにする。
+	foreach ( $settings as $key => $value ) {
+		if ( is_string( $value ) && array_key_exists( $key, $filtered ) && ! is_string( $filtered[ $key ] ) ) {
+			$filtered[ $key ] = $value;
+		}
+	}
+	return $filtered;
 }
 
 /**

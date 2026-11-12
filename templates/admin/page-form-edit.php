@@ -412,11 +412,15 @@ $column_counts = array(
 								</tr>
 								<tr>
 									<th style="padding:4px 8px;"><label for="shedform-modal-file-allowed-ext"><?php esc_html_e( '許可する拡張子', 'shed-form' ); ?></label></th>
-									<td style="padding:4px 8px;"><input type="text" id="shedform-modal-file-allowed-ext" class="regular-text" value="pdf,jpg,jpeg,png,zip" placeholder="pdf,jpg,jpeg,png,zip"></td>
+									<td style="padding:4px 8px;"><input type="text" id="shedform-modal-file-allowed-ext" class="regular-text" value="pdf,jpg,jpeg,png,zip" placeholder="pdf,jpg,jpeg,png,zip"><p class="description"><?php echo esc_html( sprintf( /* translators: %s: blocked extensions */ __( '安全のため、次の形式は指定しても受け付けません: %s', 'shed-form' ), implode( ', ', shedform_blocked_upload_extensions() ) ) ); ?></p></td>
 								</tr>
 								<tr>
 									<th style="padding:4px 8px;"><label for="shedform-modal-file-max-files"><?php esc_html_e( '最大ファイル数', 'shed-form' ); ?></label></th>
 									<td style="padding:4px 8px;"><input type="number" id="shedform-modal-file-max-files" min="1" max="10" value="3" style="width:80px;"></td>
+								</tr>
+								<tr>
+									<th style="padding:4px 8px;"><label for="shedform-modal-file-zip-encrypted"><?php esc_html_e( 'パスワード付き ZIP', 'shed-form' ); ?></label></th>
+									<td style="padding:4px 8px;"><label><input type="checkbox" id="shedform-modal-file-zip-encrypted" checked> <?php esc_html_e( '受け付ける', 'shed-form' ); ?></label><p class="description"><?php esc_html_e( 'パスワード付き ZIP は、ファイル名の一覧だけを検査でき、中身は検査できません。', 'shed-form' ); ?></p></td>
 								</tr>
 							</table>
 						</td>

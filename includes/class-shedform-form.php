@@ -225,17 +225,20 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 			}
 
 			// ファイルアップロード処理
-			$uploaded_files = shedform_handle_file_uploads( $fields );
+			$rejected_files = array();
+			$uploaded_files = shedform_handle_file_uploads( $fields, $rejected_files );
 
-			// ファイルが送信されたが全て拒否されたフィールドのエラー検出
-			$file_upload_errors = [];
+			// 1 つでも拒否されたファイルがあれば、受け付けた分も捨てて、理由つきで入力画面に戻す
+			$file_upload_errors = array();
 			foreach ( $fields as $_field ) {
 				if ( 'file' !== $_field['field_type'] ) {
 					continue;
 				}
 				$_fkey     = $_field['field_key'];
 				$submitted = ! empty( $_FILES[ $_fkey ]['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified upstream
-				if ( $submitted && empty( $uploaded_files[ $_fkey ] ) ) {
+				if ( ! empty( $rejected_files[ $_fkey ] ) ) {
+					$file_upload_errors[ $_fkey ] = shedform_format_rejected_files( $rejected_files[ $_fkey ] );
+				} elseif ( $submitted && empty( $uploaded_files[ $_fkey ] ) ) {
 					$file_upload_errors[ $_fkey ] = __( 'ファイルが拒否されました。ファイルの形式またはサイズを確認してください。', 'shed-form' );
 				}
 			}

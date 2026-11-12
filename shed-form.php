@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.13.0
+ * Version:     1.13.1
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -12,12 +12,11 @@
  * Domain Path: /languages
  * Requires at least: 6.0
  * Requires PHP: 8.1
- * Tested up to: 7.1
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.13.0' );
+define( 'SHEDFORM_VERSION', '1.13.1' );
 // 拡張ポイント（アドオン用のフィルター・アクション）の版。アドオンは、これで、必要な拡張ポイントがあるかを判定する。
 define( 'SHEDFORM_EXTENSION_API', 3 );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
@@ -276,6 +275,11 @@ function shedform_run_migrations( string $from ): void {
 		shedform_refresh_htaccess_protection();
 	}
 
+	if ( version_compare( $from, '1.13.1', '<' ) ) {
+		// 既存アップロードディレクトリの .htaccess を、php_flag を mod_php のときだけ有効にする内容へ更新
+		shedform_refresh_htaccess_protection();
+	}
+
 	if ( version_compare( $from, '1.6.21', '<' ) ) {
 		// wpshed_ プレフィックスのフレーズキャッシュオプションを shedform_ に移行
 		$cache = get_option( 'wpshed_default_phrases_cache', false );
@@ -350,6 +354,7 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/shedform-hooks.php';
 	require_once SHEDFORM_DIR . 'includes/shedform-request.php';
 	require_once SHEDFORM_DIR . 'includes/shedform-input-limit.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-upload-guard.php';
 	// フォームを削除したときは、入力数の上限に達した記録も消す
 	add_action( 'shedform_form_deleted', 'shedform_forget_input_limit_hits' );
 	// 入力欄の名前が、WordPress の公開クエリ変数（name・s など）と同じでも、送信が 404 にならないようにする
@@ -455,7 +460,10 @@ function shedform_deny_all_htaccess_content(): string {
 		. "Deny from all\n"
 		. "</IfModule>\n"
 		. "</FilesMatch>\n"
-		. "php_flag engine off\n";
+		. "<IfModule mod_php.c>\nphp_flag engine off\n</IfModule>\n"
+		. "<IfModule mod_php5.c>\nphp_flag engine off\n</IfModule>\n"
+		. "<IfModule mod_php7.c>\nphp_flag engine off\n</IfModule>\n"
+		. "<IfModule mod_php8.c>\nphp_flag engine off\n</IfModule>\n";
 }
 
 /**
@@ -1818,8 +1826,34 @@ function shedform_protect_dir( string $dir ): void {
 	}
 }
 
-function shedform_handle_file_uploads( array $fields ): array {
+/**
+ * 拒否したファイルの理由を、表示用の 1 行にまとめる。
+ *
+ * @param array<int, array{name:string, reason:string}> $items 拒否したファイル。
+ */
+function shedform_format_rejected_files( array $items ): string {
+	$parts = array();
+	foreach ( $items as $item ) {
+		$parts[] = sprintf(
+			/* translators: 1: file name, 2: reason */
+			__( '「%1$s」は受け付けられません。%2$s', 'shed-form' ),
+			$item['name'],
+			$item['reason']
+		);
+	}
+	return implode( ' ', $parts );
+}
+
+/**
+ * 添付ファイルを検査して、安全な保存先へ移す。
+ *
+ * @param array                $fields   フィールド定義。
+ * @param array<string, array> $rejected 参照渡し。拒否したファイルを、フィールドのキーごとに { name, reason } で受け取る。
+ * @return array 受け付けたファイル。
+ */
+function shedform_handle_file_uploads( array $fields, array &$rejected = array() ): array {
 	$uploaded = array();
+	$rejected = array();
 	foreach ( $fields as $field ) {
 		if ( 'file' !== $field['field_type'] ) {
 			continue;
@@ -1829,11 +1863,15 @@ function shedform_handle_file_uploads( array $fields ): array {
 		if ( ! is_array( $extras ) ) {
 			$extras = array();
 		}
-		$allowed   = array_map( 'trim', explode( ',', $extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip' ) );
-		$max_mb    = (int) ( $extras['max_file_size'] ?? 5 );
-		$max_files = (int) ( $extras['max_files'] ?? 3 );
+		$allowed   = array_map( 'trim', explode( ',', shedform_filter_allowed_upload_extensions( (string) ( $extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip' ) ) ) );
+		$max_mb    = max( 1, min( 50, (int) ( $extras['max_file_size'] ?? 5 ) ) );
+		$max_files = max( 1, min( 10, (int) ( $extras['max_files'] ?? 3 ) ) );
+		$zip_allow_encrypted = ! isset( $extras['zip_allow_encrypted'] ) || ! empty( $extras['zip_allow_encrypted'] );
 		$files     = $_FILES[ $key ] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified upstream; filename sanitized via sanitize_file_name() below
 
+		if ( ! is_array( $files ) || ! isset( $files['name'], $files['tmp_name'] ) || ! is_array( $files['name'] ) || ! is_array( $files['tmp_name'] ) ) {
+			continue;
+		}
 		if ( empty( $files['name'][0] ) ) {
 			continue;
 		}
@@ -1841,44 +1879,71 @@ function shedform_handle_file_uploads( array $fields ): array {
 		$secure_dir = shedform_get_secure_upload_dir();
 		$count = 0;
 		foreach ( $files['name'] as $i => $name ) {
-			if ( empty( $name ) ) {
+			if ( empty( $name ) || ! is_string( $name ) ) {
 				continue;
 			}
+			$disp = mb_substr( sanitize_text_field( wp_basename( $name ) ), 0, 60 );
+			$fail = static function ( string $reason ) use ( &$rejected, $key, $disp ): void {
+				$rejected[ $key ][] = array(
+					'name'   => $disp,
+					'reason' => $reason,
+				);
+			};
 			if ( $count >= $max_files ) {
-				break;
+				/* translators: %d: maximum number of files */
+				$fail( sprintf( __( '添付できるファイルは %d 個までです。', 'shed-form' ), $max_files ) );
+				continue;
 			}
 
 			// PHPアップロードエラーチェック
 			if ( ! empty( $files['error'][ $i ] ) && $files['error'][ $i ] !== UPLOAD_ERR_OK ) {
+				if ( UPLOAD_ERR_INI_SIZE === $files['error'][ $i ] || UPLOAD_ERR_FORM_SIZE === $files['error'][ $i ] ) {
+					/* translators: %d: maximum file size in MB */
+					$fail( sprintf( __( 'ファイルが大きすぎます（上限 %dMB）。', 'shed-form' ), $max_mb ) );
+				} else {
+					$fail( __( 'アップロードに失敗しました。もう一度お試しください。', 'shed-form' ) );
+				}
 				continue;
 			}
 
 			$safe_name = sanitize_file_name( $name );
 			$ext = strtolower( pathinfo( $safe_name, PATHINFO_EXTENSION ) );
 			if ( ! in_array( $ext, $allowed, true ) ) {
+				/* translators: %s: allowed extensions */
+				$fail( sprintf( __( 'この形式のファイルは添付できません（添付できる形式: %s）。', 'shed-form' ), implode( ', ', $allowed ) ) );
 				continue;
 			}
 
-			// 二重拡張子でスクリプトが隠蔽されていないか確認（例: shell.php.jpg）
-			if ( preg_match( '/\.(php\d?|phtml|phar|shtml|cgi|pl|py|rb|exe|sh)\b/i', $safe_name ) ) {
+			// 受け付けない形式（実行形式・スクリプト・マクロ付き文書など）と、名前の途中に実行形式の拡張子を含むもの（invoice.bat.pdf など）を拒否。
+			// sanitize_file_name が、名前の途中の拡張子に「_」を足して書き換える（bat → bat_）ため、元の名前も調べる。
+			if ( shedform_upload_name_rejected( wp_basename( $name ), $safe_name ) ) {
+				$fail( __( '安全のため、このファイル名または形式は受け付けられません。', 'shed-form' ) );
 				continue;
 			}
 
 			// (M2) サーバー側でファイルサイズを再計測（クライアント送信値は信頼しない）
-			$tmp_path  = $files['tmp_name'][ $i ];
+			$tmp_path = $files['tmp_name'][ $i ] ?? '';
+			if ( ! is_string( $tmp_path ) || '' === $tmp_path ) {
+				$fail( __( 'アップロードに失敗しました。もう一度お試しください。', 'shed-form' ) );
+				continue;
+			}
 			$real_size = filesize( $tmp_path );
 			if ( false === $real_size || $real_size > $max_mb * 1024 * 1024 ) {
+				/* translators: %d: maximum file size in MB */
+				$fail( sprintf( __( 'ファイルが大きすぎます（上限 %dMB）。', 'shed-form' ), $max_mb ) );
 				continue;
 			}
 
 			// 拡張子ベースのMIME型チェック
 			$filetype = wp_check_filetype( $safe_name );
 			if ( empty( $filetype['type'] ) ) {
+				$fail( __( 'この形式のファイルは添付できません。', 'shed-form' ) );
 				continue;
 			}
 
 			// ファイル実体のMIME検証（拡張子偽装対策）（H1: finfo_file非搭載環境は拒否）
 			if ( ! function_exists( 'finfo_file' ) ) {
+				$fail( __( 'このサーバーでは、ファイルの中身を確認できないため、添付できません。', 'shed-form' ) );
 				continue;
 			}
 			$finfo     = finfo_open( FILEINFO_MIME_TYPE );
@@ -1894,7 +1959,21 @@ function shedform_handle_file_uploads( array $fields ): array {
 				}
 			}
 			if ( ! in_array( $real_mime, $allowed_mimes, true ) ) {
+				$fail( __( 'ファイルの中身が、拡張子（名前の末尾）と一致しません。', 'shed-form' ) );
 				continue;
+			}
+
+			// ZIP は中身を検査する（実行形式・不正なパス・ZIP 爆弾）
+			if ( 'zip' === $ext ) {
+				$zip_problem = shedform_inspect_zip( $tmp_path, null, $zip_allow_encrypted );
+				if ( 'encrypted_entry' === $zip_problem ) {
+					$fail( __( 'パスワード付きの ZIP は受け付けていません。', 'shed-form' ) );
+					continue;
+				}
+				if ( null !== $zip_problem ) {
+					$fail( __( 'ZIP の中に、受け付けられないファイルまたは形式が含まれています。', 'shed-form' ) );
+					continue;
+				}
 			}
 
 			if ( ! function_exists( 'wp_handle_upload' ) ) {
@@ -1917,9 +1996,11 @@ function shedform_handle_file_uploads( array $fields ): array {
 				'error'    => 0,
 				'size'     => $real_size,
 			);
-			$result = wp_handle_upload( $file_array, array( 'test_form' => false ) );
-
-			remove_filter( 'upload_dir', $upload_dir_override );
+			try {
+				$result = wp_handle_upload( $file_array, array( 'test_form' => false ) );
+			} finally {
+				remove_filter( 'upload_dir', $upload_dir_override );
+			}
 
 			if ( ! isset( $result['error'] ) && ! empty( $result['file'] ) ) {
 				$uploaded[ $key ][] = array(
@@ -1927,6 +2008,10 @@ function shedform_handle_file_uploads( array $fields ): array {
 					'name' => $safe_name,
 				);
 				$count++;
+			} elseif ( isset( $result['error'] ) ) {
+				$fail( __( 'ファイルの種類を確認できませんでした（中身と拡張子が一致していない可能性があります）。', 'shed-form' ) );
+			} else {
+				$fail( __( 'ファイルを保存できませんでした。もう一度お試しください。', 'shed-form' ) );
 			}
 		}
 	}
@@ -1964,7 +2049,7 @@ function shedform_save_files_to_server( int $form_id, int $submission_id, array 
 				continue;
 			}
 
-			$random    = substr( bin2hex( random_bytes( 2 ) ), 0, 4 );
+			$random    = bin2hex( random_bytes( 8 ) );
 			$safe_name = sanitize_file_name( $fi['name'] ?? basename( $fi['file'] ) );
 			$filename  = "{$submission_id}_" . time() . "_{$random}_{$safe_name}";
 			$dest      = $dir . '/' . $filename;

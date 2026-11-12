@@ -1748,11 +1748,19 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			if ( ! $real_path || ! $allowed_base || ! str_starts_with( $real_path, $allowed_base ) ) {
 				wp_die( esc_html__( '不正なファイルパスです。', 'shed-form' ), 403 );
 			}
+			if ( ! is_file( $real_path ) || ! is_readable( $real_path ) ) {
+				wp_die( esc_html__( 'ファイルが見つかりません。', 'shed-form' ), 404 );
+			}
 
-			$raw_name     = $file->original_name;
-			$ascii_name   = preg_replace( '/[^\x20-\x7E]/', '_', $raw_name );
+			$raw_name     = preg_replace( '/[\x00-\x1F\x7F\/\\\\]/', '_', (string) $file->original_name );
+			$ascii_name   = str_replace( array( '"', '\\' ), '_', preg_replace( '/[^\x20-\x7E]/', '_', $raw_name ) );
+			if ( '' === trim( $ascii_name ) ) {
+				$ascii_name = 'download';
+			}
 			$encoded_name = rawurlencode( $raw_name );
 			header( 'Content-Type: application/octet-stream' );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( 'Cache-Control: private, no-store' );
 			header( 'Content-Disposition: attachment; filename="' . $ascii_name . '"; filename*=UTF-8\'\'' . $encoded_name );
 			header( 'Content-Length: ' . filesize( $file->file_path ) );
 			readfile( $file->file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- direct stream required for file download

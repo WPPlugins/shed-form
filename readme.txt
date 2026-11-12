@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.13.0
+Stable tag: 1.13.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,18 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.13.1 =
+* Security: File uploads now always refuse executable, script, browser-rendered and macro-enabled formats (for example exe, bat, js, html, svg, docm, xlsm, asp, jsp, url), even if the form's allowed-extensions setting lists them. A file whose name has such an extension in the middle (for example `invoice.bat.pdf`) is refused too. PDF, images, Office documents without macros, ZIP and other common formats are not affected.
+* Security: ZIP files are now inspected before they are accepted. A ZIP is refused if it cannot be read, holds an executable, a script or another archive (a ZIP, RAR or 7z inside the ZIP), uses an unsafe path or a symbolic link, has too many files, contains a very large or suspiciously compressed file, or expands to an unreasonable size. If the server's ZipArchive extension is missing, ZIP files are refused because they cannot be inspected.
+* New: A file field now has a "password-protected ZIP" setting. It is on by default (same behavior as before); turn it off to refuse password-protected ZIP files, whose contents cannot be inspected.
+* Security: The upload limits in a file field's settings are kept within the range the form editor allows (1 to 50 MB, 1 to 10 files), and the structure of the uploaded data is validated.
+* Security: The random part of stored upload file names is longer (16 characters instead of 4), so the locations of uploaded files are harder to guess. Existing files are not renamed.
+* Security: The attachment download in the admin sends `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`, and the file name in the response header is sanitized.
+* Fix: The `.htaccess` in the upload folder no longer uses a PHP directive that causes a 500 error on servers running PHP-FPM. The directive is now applied only under mod_php. Direct access to the folder stays denied, and existing folders are updated automatically.
+* Fix: If a mail-settings filter returns a non-string value for a text setting, the original value is now kept instead of causing a type error.
+* Fix: If any one of the attached files is refused, the whole submission is now sent back to the input screen, and the message names each refused file and the reason (not allowed type, too large, content does not match the extension, unsafe ZIP, too many files). Previously the refused files were dropped without notice and the form went on to the confirmation screen.
+* Tweak: The file field settings now show which formats are always refused.
 
 = 1.13.0 =
 * New: The recipient (To) of the admin notification email accepts several addresses separated by commas. Only valid addresses are used and duplicates are removed. Previously, entering more than one made the email fail to send.
@@ -462,6 +474,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.13.1 =
+Hardens file uploads: executable, script, HTML/SVG and macro-enabled files are always refused, and ZIP files are inspected. Existing forms need no changes, but those formats can no longer be uploaded.
 
 = 1.13.0 =
 Adds multiple recipients in To, a URL parameter allow-list, form title editing, and fixes submissions failing with a 404 when a field key is a WordPress reserved word such as `name`. Existing forms need no changes.

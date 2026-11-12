@@ -331,7 +331,7 @@ function shedform_render_field_input( array $field, array $values, array $errors
 			$file_extras = array();
 		}
 		$max_size  = (int) ( $file_extras['max_file_size'] ?? 5 );
-		$allowed   = $file_extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip';
+		$allowed   = shedform_filter_allowed_upload_extensions( (string) ( $file_extras['allowed_extensions'] ?? 'pdf,jpg,jpeg,png,zip' ) );
 		$max_files = (int) ( $file_extras['max_files'] ?? 3 );
 		$exts      = array_map( fn( $e ) => '.' . ltrim( trim( $e ), '.' ), explode( ',', $allowed ) );
 		$accept    = implode( ',', $exts );

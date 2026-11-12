@@ -664,6 +664,8 @@
             setVal('shedform-modal-file-max-size', extrasObj.max_file_size || '5');
             setVal('shedform-modal-file-allowed-ext', extrasObj.allowed_extensions || 'pdf,jpg,jpeg,png,zip');
             setVal('shedform-modal-file-max-files', extrasObj.max_files || '3');
+            var zipEnc = document.getElementById('shedform-modal-file-zip-encrypted');
+            if (zipEnc) zipEnc.checked = (extrasObj.zip_allow_encrypted === undefined) ? true : !!extrasObj.zip_allow_encrypted;
         } else if (f.field_type === 'consent') {
             setVal('shedform-modal-consent-text', extrasObj.consent_text || '個人情報の取り扱いについて同意します。');
             setVal('shedform-modal-consent-link-text', extrasObj.consent_link_text || '');
@@ -811,6 +813,8 @@
             if (allowedExt) fileExtras.allowed_extensions = allowedExt;
             var maxFileCount = getVal('shedform-modal-file-max-files').trim();
             if (maxFileCount) fileExtras.max_files = parseInt(maxFileCount) || 3;
+            var zipEncEl = document.getElementById('shedform-modal-file-zip-encrypted');
+            if (zipEncEl && !zipEncEl.checked) fileExtras.zip_allow_encrypted = false;
             data.extras = JSON.stringify(fileExtras);
         } else if (data.field_type === 'hidden') {
             var extras = {};
