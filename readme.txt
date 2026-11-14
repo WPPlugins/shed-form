@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.13.1
+Stable tag: 1.13.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,15 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.13.3 =
+* Fix: Updating from 1.13.1 or earlier stopped the site with a fatal error ("Class Shedform_Form_Manager not found") on sites that have a form with Turnstile turned on. The update step now loads the classes it needs.
+
+= 1.13.2 =
+* Fix: Text typed into one-line and multi-line fields is now saved as typed. Before, text such as "p<0.05 ... (age >= 65)" lost the part between "<" and ">" (it was treated as a tag), a lone "<" became "&lt;", and percent-encoded characters in a URL (for example %E9%8D%8B) were removed. Saved values are escaped when they are shown (screens and admin pages) and the emails are sent as plain text.
+* Security: Emails (notifications, auto-replies, resends from the submission history and the spam-hold notice) are now sent as plain text only while the email is being sent, even if another plugin sets every email on the site to HTML.
+* Security: Values typed by visitors are made harmless for Google Chat notifications (the "<URL|text>" link syntax cannot be used to show a fake link).
+* Change: A form with Turnstile turned on now refuses to be sent while the Shed Turnstile keys are missing (new setting "Refuse to send when the keys are missing", on by default for new forms). Forms that already used Turnstile before this update keep the old behavior (they still accept submissions) and are listed in a permanent warning in the admin screens, so nothing stops suddenly; turn the new setting on for them.
 
 = 1.13.1 =
 * Security: File uploads now always refuse executable, script, browser-rendered and macro-enabled formats (for example exe, bat, js, html, svg, docm, xlsm, asp, jsp, url), even if the form's allowed-extensions setting lists them. A file whose name has such an extension in the middle (for example `invoice.bat.pdf`) is refused too. PDF, images, Office documents without macros, ZIP and other common formats are not affected.
@@ -474,6 +483,9 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.13.2 =
+Text is now saved exactly as typed (fixes lost text around "<" and ">" and removed percent-encoding in URLs). A form with Turnstile on and missing keys now refuses to send, except forms that already used Turnstile before this update, which keep working and show a warning.
 
 = 1.13.1 =
 Hardens file uploads: executable, script, HTML/SVG and macro-enabled files are always refused, and ZIP files are inspected. Existing forms need no changes, but those formats can no longer be uploaded.

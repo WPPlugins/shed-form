@@ -671,7 +671,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				'layout_style', 'label_width',
 				'required_badge', 'optional_badge', 'required_text', 'optional_text',
 				'btn_confirm', 'btn_submit', 'btn_back',
-				'turnstile_enabled', 'turnstile_position', 'turnstile_theme', 'turnstile_size',
+				'turnstile_enabled', 'turnstile_require_keys', 'turnstile_position', 'turnstile_theme', 'turnstile_size',
 				'spam_enabled',
 				'rate_limit_enabled', 'rate_limit_count', 'rate_limit_window',
 				'spam_threshold_block', 'spam_threshold_hold',
@@ -1472,7 +1472,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				}
 			}
 
-			$result = wp_mail( $log['to_email'], $log['subject'], $log['body'], $headers );
+			$result = shedform_mail_plain( $log['to_email'], $log['subject'], $log['body'], $headers );
 
 			// 再送信ログを記録
 			shedform_log_mail( array(

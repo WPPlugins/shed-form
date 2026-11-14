@@ -175,6 +175,19 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			$errors = Shedform_Validator::validate( $form_id, $fields, $data, $hidden_keys );
 
+			// Turnstile を有効にしているのに、キーが未設定のときは、送信を受け付けない（検証なしで通さない）。
+			if ( shedform_turnstile_blocks_submission( $form_id ) ) {
+				/**
+				 * Turnstile のキーが未設定で、送信を止めたとき。
+				 *
+				 * @param int $form_id フォームID
+				 */
+				do_action( 'shedform_turnstile_blocked', $form_id );
+				$blocked_message = __( 'ただいま、このフォームを送信できません。お手数ですが、サイトの管理者にお問い合わせください。', 'shed-form' );
+				self::render_input( $form_id, $fields, array( 'general' => $blocked_message ), $raw_data, $rows, $settings );
+				return;
+			}
+
 			// Turnstile 検証（同一リクエスト内での重複検証を防止）
 			if ( shedform_turnstile_enabled( $form_id ) ) {
 				static $verified_tokens = [];
@@ -565,7 +578,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 						break;
 
 					case 'textarea':
-						$data[ $key ] = mb_substr( sanitize_textarea_field( wp_unslash( $_POST[ $key ] ?? '' ) ), 0, 20000 );
+						$data[ $key ] = mb_substr( shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ), true ), 0, 20000 );
 						break;
 
 					case 'number':
@@ -586,7 +599,8 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 						break;
 
 					default:
-						$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
+						// 1 行の欄（text・tel・url・date など）。入力は、そのまま保存する（タグの除去・< の変換・%xx の除去をしない）
+						$data[ $key ] = shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ) );
 						break;
 				}
 			}
@@ -619,11 +633,11 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				}
 
 				if ( $type === 'textarea' ) {
-					$data[ $key ] = mb_substr( sanitize_textarea_field( wp_unslash( $_POST[ $key ] ?? '' ) ), 0, 20000 );
+					$data[ $key ] = mb_substr( shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ), true ), 0, 20000 );
 					continue;
 				}
 
-				$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
+				$data[ $key ] = shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ) );
 			}
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 			return $data;

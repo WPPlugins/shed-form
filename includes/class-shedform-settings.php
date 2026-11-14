@@ -223,6 +223,7 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'error_general'          => '入力内容を確認してください。',
 				'error_session'          => 'セッションが切れました。再度入力してください。',
 				'turnstile_enabled'      => '0',
+				'turnstile_require_keys' => '1',
 				'turnstile_position'     => 'before_submit',
 				'turnstile_theme'        => 'auto',
 				'turnstile_size'         => 'normal',

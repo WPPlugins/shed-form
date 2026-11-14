@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.13.1
+ * Version:     1.13.3
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.13.1' );
+define( 'SHEDFORM_VERSION', '1.13.3' );
 // 拡張ポイント（アドオン用のフィルター・アクション）の版。アドオンは、これで、必要な拡張ポイントがあるかを判定する。
 define( 'SHEDFORM_EXTENSION_API', 3 );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
@@ -298,6 +298,28 @@ function shedform_run_migrations( string $from ): void {
 			delete_option( 'wpshed_phrases_cache_updated' );
 		}
 	}
+
+	// 1.13.2: Turnstile を有効にしているフォームの、キー未設定のときの扱い（turnstile_require_keys）。
+	// 更新の前から動いているフォームは、これまでの動き（送信を受け付ける）を保ち、管理画面の警告で知らせる。新しいフォームは、既定（止める）。
+	if ( version_compare( $from, '1.13.2', '<' ) && '0' !== $from ) {
+		shedform_migrate_turnstile_require_keys();
+	}
+}
+
+/**
+ * 更新の前から Turnstile を有効にしていたフォームに、turnstile_require_keys = 0（これまでの動き）を、明示して保存する。
+ */
+function shedform_migrate_turnstile_require_keys(): void {
+	// この移行は、プラグインの読み込みの直後（plugins_loaded）に動く。クラスは、init で読み込まれるので、この時点では、まだ無い。
+	require_once SHEDFORM_DIR . 'includes/class-shedform-settings.php';
+	require_once SHEDFORM_DIR . 'includes/class-shedform-form-manager.php';
+	foreach ( Shedform_Form_Manager::get_all() as $form ) {
+		$form_id = (int) $form['id'];
+		if ( '1' === Shedform_Settings::get( $form_id, 'turnstile_enabled', '0' )
+			&& '__unset__' === Shedform_Settings::get( $form_id, 'turnstile_require_keys', '__unset__' ) ) {
+			Shedform_Settings::set( $form_id, 'turnstile_require_keys', '0' );
+		}
+	}
 }
 
 /**
@@ -573,6 +595,62 @@ function shedform_sanitize_json_value( $value ) {
 }
 
 /**
+ * メールを送る。**送信の間だけ**、wp_mail_content_type を text/plain に固定する（優先度 PHP_INT_MAX。送信のあとは外す）。
+ *
+ * 入力は、そのまま保存し、タグを除かない（1.13.2〜）。他のプラグインが、サイト全体のメールを HTML に変えていても、
+ * このプラグインのメール（通知・自動返信・再送・スパム保留の通知）は、HTML として解釈されない（入力されたタグが効かない）。
+ *
+ * @param string|string[] $to          宛先
+ * @param string[]|string $headers     ヘッダー
+ * @param string[]        $attachments 添付
+ */
+function shedform_mail_plain( $to, string $subject, string $body, $headers = array(), array $attachments = array() ): bool {
+	$force_plain = static function () {
+		return 'text/plain';
+	};
+	add_filter( 'wp_mail_content_type', $force_plain, PHP_INT_MAX );
+	try {
+		return (bool) wp_mail( $to, $subject, $body, $headers, $attachments );
+	} finally {
+		remove_filter( 'wp_mail_content_type', $force_plain, PHP_INT_MAX );
+	}
+}
+
+/**
+ * Google Chat の通知に入れる、入力された値の、記法を無効にする。
+ *
+ * Google Chat は、`<URL|表示する文字>` を、リンクとして表示する。入力された値に含まれると、通知の中で、偽のリンクになる
+ * （見た目だけが、信頼できる文字で、実際は、別のサイトへ）。`<` と `>` を、全角に置き換えて、記法として働かないようにする。
+ */
+function shedform_escape_chat_text( string $text ): string {
+	return str_replace( array( '<', '>' ), array( '＜', '＞' ), $text );
+}
+
+/**
+ * 送信された文字列の欄（1 行・複数行）の値を整える。**入力は、そのまま保存する**（出力のときに、場面ごとにエスケープする）。
+ *
+ * sanitize_text_field() は、使わない: 「p<0.05 ... age >= 65」のような通常の文の `<` から `>` までが、タグとして消える・
+ * 孤立した `<` が `&lt;` に変わる・`%E9%8D%8B` のようなパーセントエンコード（URL）が消える、ため。
+ * 除くのは、不正な UTF-8 と、制御文字だけ。1 行の欄は、連続する空白・改行を 1 つの空白にして、前後の空白を除く。複数行の欄は、改行を残す。
+ *
+ * 保存した値は、画面・管理画面では esc_html()（等）、CSV では式の無効化、メールは text/plain（送信の間、固定）で、出力する。
+ *
+ * @param string $value     入力（wp_unslash 済み）
+ * @param bool   $multiline 複数行の欄か
+ */
+function shedform_clean_text( string $value, bool $multiline = false ): string {
+	$value = wp_check_invalid_utf8( $value );
+	if ( $multiline ) {
+		// 制御文字を除く（改行・タブは残す）。改行は LF にそろえる。
+		$value = (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value );
+		return trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) );
+	}
+	// 1 行: 制御文字・改行・タブを空白にし、連続する空白を 1 つにして、前後の空白を除く。
+	$value = (string) preg_replace( '/[\x00-\x1F\x7F]/', ' ', $value );
+	return trim( (string) preg_replace( '/ {2,}/', ' ', $value ) );
+}
+
+/**
  * 旧 shedform-uploads ディレクトリを新しい uploads/shed-form に移行する
  */
 function shedform_migrate_upload_dir(): void {
@@ -635,6 +713,74 @@ function shedform_render_turnstile_gap_notice( int $form_id ): void {
 	}
 	echo '</p></div>';
 }
+
+/**
+ * Turnstile を有効にしているのに、キーが未設定（または Shed Turnstile が無効）で、検証できないとき、送信を止めるか（1.13.2〜）。
+ *
+ * 「Turnstile を有効にする」は、「必ず検証する」という意味。キーが無いときに、黙って検証をやめない（防御のないまま公開されない）。
+ * フォームごとの設定 turnstile_require_keys（既定 '1' = 止める）。更新の前から Turnstile を有効にしていたフォームは、更新のときに '0'
+ * （これまでの動き）にして、管理画面の警告で知らせる（突然、送信できなくなる事故を避けるため）。
+ *
+ * @param int $form_id フォームID
+ */
+function shedform_turnstile_blocks_submission( int $form_id ): bool {
+	if ( '1' !== Shedform_Settings::get( $form_id, 'turnstile_enabled', '0' ) ) {
+		return false;
+	}
+	if ( function_exists( 'shedturn_is_configured' ) && shedturn_is_configured() ) {
+		return false;
+	}
+	return '1' === Shedform_Settings::get( $form_id, 'turnstile_require_keys', '1' );
+}
+
+/**
+ * Turnstile が ON なのに、動いていないフォームの一覧（フォームID => 'blocking'|'open'）。
+ * blocking: 送信を止めている。open: 検証なしで、送信を受け付けている（防御がない）。
+ *
+ * @return array<int,array{title:string,state:string}>
+ */
+function shedform_turnstile_gap_forms(): array {
+	$plugin_ok = function_exists( 'shedturn_is_configured' ) && shedturn_is_configured();
+	if ( $plugin_ok ) {
+		return array();
+	}
+	$out = array();
+	foreach ( Shedform_Form_Manager::get_all() as $form ) {
+		$form_id = (int) $form['id'];
+		if ( '1' !== Shedform_Settings::get( $form_id, 'turnstile_enabled', '0' ) ) {
+			continue;
+		}
+		$out[ $form_id ] = array(
+			'title' => (string) $form['title'],
+			'state' => shedform_turnstile_blocks_submission( $form_id ) ? 'blocking' : 'open',
+		);
+	}
+	return $out;
+}
+
+/**
+ * 管理画面の、常時の警告: Turnstile が ON なのに、キー未設定で、動いていないフォーム（1.13.2〜）。
+ */
+function shedform_turnstile_gap_admin_notice(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	$gaps = shedform_turnstile_gap_forms();
+	if ( ! $gaps ) {
+		return;
+	}
+	echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Shed Form: Turnstile が動いていません。', 'shed-form' ) . '</strong> '
+		. esc_html__( 'Turnstile を有効にしているフォームがありますが、Shed Turnstile の Site Key / Secret Key が未設定（または、プラグインが無効）です。', 'shed-form' ) . ' ';
+	echo '<a href="' . esc_url( admin_url( 'options-general.php?page=shedturn-settings' ) ) . '">' . esc_html__( 'Shed Turnstile 設定', 'shed-form' ) . '</a></p><ul style="margin:0 0 .5em 1.5em;list-style:disc">';
+	foreach ( $gaps as $form_id => $g ) {
+		$label = 'blocking' === $g['state']
+			? __( '送信を止めています', 'shed-form' )
+			: __( '検証なしで送信を受け付けています（防御がありません）', 'shed-form' );
+		echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=shedform-forms&action=edit&form_id=' . $form_id ) ) . '">' . esc_html( $g['title'] ) . '</a> — ' . esc_html( $label ) . '</li>';
+	}
+	echo '</ul></div>';
+}
+add_action( 'admin_notices', 'shedform_turnstile_gap_admin_notice' );
 
 /**
  * Turnstile トークンをサーバー側で検証する
@@ -1605,7 +1751,7 @@ function shedform_send_hold_notification( int $form_id, int $submission_id, arra
 
 	$reasons = is_array( $spam['reasons'] ) ? $spam['reasons'] : array();
 
-	wp_mail(
+	shedform_mail_plain(
 		$admin_email,
 		/* translators: %s: form title */
 		sprintf( __( '[Shed Form] スパム疑いの送信があります（%s）', 'shed-form' ), $form_title ),
@@ -1666,8 +1812,8 @@ function shedform_send_gchat_notification( int $form_id, Shedform_Mailer $mailer
 		$mailer->set_submission_id( $submission_id );
 	}
 
-	// 共通プレースホルダを解決
-	$message = $mailer->replace_variables( $body_template );
+	// 共通プレースホルダを解決（入力された値は、Google Chat の記法 `<URL|文字>` を無効にして、差し込む）
+	$message = $mailer->replace_variables( $body_template, 'shedform_escape_chat_text' );
 
 	// Google Chat 固有のプレースホルダを解決
 	$status_label   = 'hold' === $spam_action ? __( 'スパム（保留）', 'shed-form' ) : __( '通常', 'shed-form' );

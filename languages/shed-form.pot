@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Shed Form 1.13.1\n"
+"Project-Id-Version: Shed Form 1.13.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/shed-form\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-12T07:09:00+00:00\n"
+"POT-Creation-Date: 2026-11-14T08:30:26+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Domain: shed-form\n"
 
@@ -155,7 +155,7 @@ msgstr ""
 #: includes/class-shedform-admin.php:1809
 #: includes/class-shedform-admin.php:1880
 #: includes/shedform-input-limit.php:278
-#: shed-form.php:2167
+#: shed-form.php:2313
 msgid "権限がありません。"
 msgstr ""
 
@@ -309,13 +309,13 @@ msgstr ""
 
 #: includes/class-shedform-admin.php:1085
 #: includes/class-shedform-form.php:138
-#: includes/class-shedform-form.php:274
-#: includes/class-shedform-form.php:440
+#: includes/class-shedform-form.php:287
+#: includes/class-shedform-form.php:453
 msgid "セキュリティエラー"
 msgstr ""
 
 #: includes/class-shedform-admin.php:1207
-#: includes/class-shedform-form.php:758
+#: includes/class-shedform-form.php:772
 #: templates/admin/page-submissions.php:183
 msgid "同意する"
 msgstr ""
@@ -395,8 +395,8 @@ msgstr ""
 
 #: includes/class-shedform-admin.php:1832
 #: includes/class-shedform-admin.php:1906
-#: shed-form.php:1673
-#: shed-form.php:1749
+#: shed-form.php:1819
+#: shed-form.php:1895
 msgid "通常"
 msgstr ""
 
@@ -451,29 +451,33 @@ msgid "アクセスが制限されています。"
 msgstr ""
 
 #: includes/class-shedform-form.php:166
-#: includes/class-shedform-form.php:279
+#: includes/class-shedform-form.php:292
 msgid "送信回数の上限に達しました。しばらくしてから再度お試しください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:188
-#: includes/class-shedform-form.php:197
+#: includes/class-shedform-form.php:186
+msgid "ただいま、このフォームを送信できません。お手数ですが、サイトの管理者にお問い合わせください。"
+msgstr ""
+
+#: includes/class-shedform-form.php:201
+#: includes/class-shedform-form.php:210
 msgid "セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:242
+#: includes/class-shedform-form.php:255
 msgid "ファイルが拒否されました。ファイルの形式またはサイズを確認してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:291
-#: includes/class-shedform-form.php:301
+#: includes/class-shedform-form.php:304
+#: includes/class-shedform-form.php:314
 msgid "セッションが切れました。お手数ですが再度入力してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:384
+#: includes/class-shedform-form.php:397
 msgid "お問い合わせありがとうございます。"
 msgstr ""
 
-#: includes/class-shedform-form.php:385
+#: includes/class-shedform-form.php:398
 msgid "内容を確認のうえ、担当者よりご連絡いたします。"
 msgstr ""
 
@@ -708,7 +712,7 @@ msgid "記録を消す"
 msgstr ""
 
 #: includes/shedform-template-helpers.php:266
-#: templates/admin/page-form-edit.php:1530
+#: templates/admin/page-form-edit.php:1537
 msgid "選択してください"
 msgstr ""
 
@@ -717,12 +721,12 @@ msgid "上記をすべてお読みいただいた後、同意してください�
 msgstr ""
 
 #: includes/shedform-template-helpers.php:351
-#: shed-form.php:419
+#: shed-form.php:441
 msgid "ファイルを選択"
 msgstr ""
 
 #: includes/shedform-template-helpers.php:354
-#: shed-form.php:420
+#: shed-form.php:442
 msgid "このファイルを削除"
 msgstr ""
 
@@ -739,66 +743,83 @@ msgstr ""
 msgid "同意済み"
 msgstr ""
 
-#: shed-form.php:417
+#: shed-form.php:439
 msgid "住所が見つかりませんでした。"
 msgstr ""
 
-#: shed-form.php:418
+#: shed-form.php:440
 msgid "このフォームの受付は終了しました。"
 msgstr ""
 
-#: shed-form.php:544
+#: shed-form.php:566
 #: templates/admin/page-settings.php:36
 msgid "Powered by WP Shed"
 msgstr ""
 
-#: shed-form.php:630
+#: shed-form.php:708
 msgid "このフォームは Turnstile を有効にしていますが、「Shed Turnstile」プラグインが有効化されていないため、Turnstile による保護は動いていません。"
 msgstr ""
 
-#: shed-form.php:631
+#: shed-form.php:709
 msgid "このフォームは Turnstile を有効にしていますが、Site Key / Secret Key が設定されていないため、Turnstile による保護は動いていません。"
 msgstr ""
 
-#: shed-form.php:634
+#: shed-form.php:712
+#: shed-form.php:774
 #: templates/admin/page-form-edit.php:1153
 msgid "Shed Turnstile 設定"
 msgstr ""
 
-#: shed-form.php:1370
+#: shed-form.php:772
+msgid "Shed Form: Turnstile が動いていません。"
+msgstr ""
+
+#: shed-form.php:773
+msgid "Turnstile を有効にしているフォームがありますが、Shed Turnstile の Site Key / Secret Key が未設定（または、プラグインが無効）です。"
+msgstr ""
+
+#: shed-form.php:777
+msgid "送信を止めています"
+msgstr ""
+
+#: shed-form.php:778
+msgid "検証なしで送信を受け付けています（防御がありません）"
+msgstr ""
+
+#: shed-form.php:1516
 msgid "日本語が含まれていません"
 msgstr ""
 
-#: shed-form.php:1398
+#: shed-form.php:1544
 msgid "ブロックフレーズ検出: %s"
 msgstr ""
 
-#: shed-form.php:1407
+#: shed-form.php:1553
 msgid "URLが%d個含まれています"
 msgstr ""
 
-#: shed-form.php:1430
+#: shed-form.php:1576
 msgid "同一IPから1時間以内に%d件の送信があります"
 msgstr ""
 
-#: shed-form.php:1500
+#: shed-form.php:1646
 msgid "ブロック済みドメイン: %s"
 msgstr ""
 
-#: shed-form.php:1552
+#: shed-form.php:1698
 msgid "ブロック済み企業名: %s"
 msgstr ""
 
-#: shed-form.php:1592
+#: shed-form.php:1738
 msgid "(不明)"
 msgstr ""
 
-#: shed-form.php:1611
+#: shed-form.php:1757
 msgid "[Shed Form] スパム疑いの送信があります（%s）"
 msgstr ""
 
 #. translators: 1: form title, 2: spam score, 3: list of reasons, 4: admin URL
-#: shed-form.php:1613
+#: shed-form.php:1759
 msgid "フォーム: %1$s
 スパムスコア: %2$d
 判定理由: %3$s
@@ -807,75 +828,75 @@ msgid "フォーム: %1$s
 %4$s"
 msgstr ""
 
-#: shed-form.php:1673
-#: shed-form.php:1749
+#: shed-form.php:1819
+#: shed-form.php:1895
 msgid "スパム（保留）"
 msgstr ""
 
 #. translators: 1: file name, 2: reason
-#: shed-form.php:1838
+#: shed-form.php:1984
 msgid "「%1$s」は受け付けられません。%2$s"
 msgstr ""
 
-#: shed-form.php:1894
+#: shed-form.php:2040
 msgid "添付できるファイルは %d 個までです。"
 msgstr ""
 
-#: shed-form.php:1902
-#: shed-form.php:1933
+#: shed-form.php:2048
+#: shed-form.php:2079
 msgid "ファイルが大きすぎます（上限 %dMB）。"
 msgstr ""
 
-#: shed-form.php:1904
-#: shed-form.php:1927
+#: shed-form.php:2050
+#: shed-form.php:2073
 msgid "アップロードに失敗しました。もう一度お試しください。"
 msgstr ""
 
-#: shed-form.php:1913
+#: shed-form.php:2059
 msgid "この形式のファイルは添付できません（添付できる形式: %s）。"
 msgstr ""
 
-#: shed-form.php:1920
+#: shed-form.php:2066
 msgid "安全のため、このファイル名または形式は受け付けられません。"
 msgstr ""
 
-#: shed-form.php:1940
+#: shed-form.php:2086
 msgid "この形式のファイルは添付できません。"
 msgstr ""
 
-#: shed-form.php:1946
+#: shed-form.php:2092
 msgid "このサーバーでは、ファイルの中身を確認できないため、添付できません。"
 msgstr ""
 
-#: shed-form.php:1962
+#: shed-form.php:2108
 msgid "ファイルの中身が、拡張子（名前の末尾）と一致しません。"
 msgstr ""
 
-#: shed-form.php:1970
+#: shed-form.php:2116
 msgid "パスワード付きの ZIP は受け付けていません。"
 msgstr ""
 
-#: shed-form.php:1974
+#: shed-form.php:2120
 msgid "ZIP の中に、受け付けられないファイルまたは形式が含まれています。"
 msgstr ""
 
-#: shed-form.php:2012
+#: shed-form.php:2158
 msgid "ファイルの種類を確認できませんでした（中身と拡張子が一致していない可能性があります）。"
 msgstr ""
 
-#: shed-form.php:2014
+#: shed-form.php:2160
 msgid "ファイルを保存できませんでした。もう一度お試しください。"
 msgstr ""
 
-#: shed-form.php:2140
+#: shed-form.php:2286
 msgid "Shed Form はフォーム送信時に以下のデータを収集し、WordPress データベースに保存します。"
 msgstr ""
 
-#: shed-form.php:2142
+#: shed-form.php:2288
 msgid "送信者の入力データ（名前・メールアドレス・その他フォームフィールドの値）"
 msgstr ""
 
-#: shed-form.php:2143
+#: shed-form.php:2289
 #: templates/admin/page-mail-logs.php:44
 #: templates/admin/page-mail-logs.php:210
 #: templates/admin/page-submissions.php:108
@@ -883,19 +904,19 @@ msgstr ""
 msgid "送信日時"
 msgstr ""
 
-#: shed-form.php:2144
+#: shed-form.php:2290
 msgid "IPアドレス（スパム判定・レート制限に使用）"
 msgstr ""
 
-#: shed-form.php:2146
+#: shed-form.php:2292
 msgid "プラグインをアンインストールするとすべての送信データが削除されます。"
 msgstr ""
 
-#: shed-form.php:2163
+#: shed-form.php:2309
 msgid "不正なリクエストです。"
 msgstr ""
 
-#: shed-form.php:2179
+#: shed-form.php:2325
 msgid "フォームプレビュー"
 msgstr ""
 
@@ -920,7 +941,7 @@ msgstr ""
 
 #: templates/admin/page-form-edit.php:65
 #: templates/admin/page-form-edit.php:458
-#: templates/admin/page-form-edit.php:1417
+#: templates/admin/page-form-edit.php:1424
 #: templates/admin/page-form-list.php:35
 msgid "キャンセル"
 msgstr ""
@@ -1183,11 +1204,11 @@ msgstr ""
 #: templates/admin/page-form-edit.php:376
 #: templates/admin/page-form-edit.php:389
 #: templates/admin/page-form-edit.php:1164
-#: templates/admin/page-form-edit.php:1222
-#: templates/admin/page-form-edit.php:1249
-#: templates/admin/page-form-edit.php:1411
-#: templates/admin/page-form-edit.php:1469
-#: templates/admin/page-form-edit.php:1522
+#: templates/admin/page-form-edit.php:1229
+#: templates/admin/page-form-edit.php:1256
+#: templates/admin/page-form-edit.php:1418
+#: templates/admin/page-form-edit.php:1476
+#: templates/admin/page-form-edit.php:1529
 msgid "有効にする"
 msgstr ""
 
@@ -1295,10 +1316,10 @@ msgstr ""
 #: templates/admin/page-form-edit.php:772
 #: templates/admin/page-form-edit.php:1116
 #: templates/admin/page-form-edit.php:1129
-#: templates/admin/page-form-edit.php:1418
-#: templates/admin/page-form-edit.php:1573
-#: templates/admin/page-form-edit.php:1587
-#: templates/admin/page-form-edit.php:1605
+#: templates/admin/page-form-edit.php:1425
+#: templates/admin/page-form-edit.php:1580
+#: templates/admin/page-form-edit.php:1594
+#: templates/admin/page-form-edit.php:1612
 msgid "保存"
 msgstr ""
 
@@ -1812,390 +1833,398 @@ msgid "フォーム送信時に Cloudflare Turnstile による BOT 判定を行�
 msgstr ""
 
 #: templates/admin/page-form-edit.php:1170
+msgid "キーが未設定のときは、送信を受け付けない（推奨）"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1173
+msgid "オフにすると、Shed Turnstile のキーが未設定・誤りのとき、Turnstile の検証なしで送信を受け付けます（防御がないまま公開されます）。"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1177
 msgid "表示位置"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1174
+#: templates/admin/page-form-edit.php:1181
 msgid "送信ボタン直前"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1178
+#: templates/admin/page-form-edit.php:1185
 msgid "同意チェックボックスの後"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1183
+#: templates/admin/page-form-edit.php:1190
 msgid "テーマ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1186
+#: templates/admin/page-form-edit.php:1193
 msgid "自動"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1187
+#: templates/admin/page-form-edit.php:1194
 msgid "ライト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1188
+#: templates/admin/page-form-edit.php:1195
 msgid "ダーク"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1193
+#: templates/admin/page-form-edit.php:1200
 msgid "サイズ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1196
+#: templates/admin/page-form-edit.php:1203
 msgid "標準"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1197
+#: templates/admin/page-form-edit.php:1204
 msgid "コンパクト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1208
+#: templates/admin/page-form-edit.php:1215
 msgid "セキュリティ設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1212
+#: templates/admin/page-form-edit.php:1219
 msgid "セキュリティ設定"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1215
-#: templates/admin/page-form-edit.php:1218
+#: templates/admin/page-form-edit.php:1222
+#: templates/admin/page-form-edit.php:1225
 msgid "レート制限"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1227
+#: templates/admin/page-form-edit.php:1234
 msgid "最大送信回数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1230
+#: templates/admin/page-form-edit.php:1237
 msgid "指定期間内に許可する最大送信回数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1234
+#: templates/admin/page-form-edit.php:1241
 msgid "制限期間（秒）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1237
+#: templates/admin/page-form-edit.php:1244
 msgid "例: 3600 = 1時間"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1242
+#: templates/admin/page-form-edit.php:1249
 msgid "スパム判定スコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1245
+#: templates/admin/page-form-edit.php:1252
 #: templates/admin/page-submissions.php:133
 msgid "スパム判定"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1251
+#: templates/admin/page-form-edit.php:1258
 msgid "無効にするとスパムスコアの計算をスキップして全件メール送信します。メールアドレス登録フォームなど日本語入力のないフォームに適しています。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1255
+#: templates/admin/page-form-edit.php:1262
 msgid "保留スコア閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1258
+#: templates/admin/page-form-edit.php:1265
 msgid "このスコア以上で送信を保留（メール送信をスキップ）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1262
+#: templates/admin/page-form-edit.php:1269
 msgid "ブロックスコア閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1265
+#: templates/admin/page-form-edit.php:1272
 msgid "このスコア以上で送信をブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1269
+#: templates/admin/page-form-edit.php:1276
 msgid "日本語なし"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1272
+#: templates/admin/page-form-edit.php:1279
 msgid "日本語が含まれない場合に加算するスコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1276
-#: templates/admin/page-form-edit.php:1316
+#: templates/admin/page-form-edit.php:1283
+#: templates/admin/page-form-edit.php:1323
 msgid "ブロックフレーズ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1278
+#: templates/admin/page-form-edit.php:1285
 msgid "※ フレーズごとに個別スコアが設定されています（下のブロックフレーズ設定を参照）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1282
+#: templates/admin/page-form-edit.php:1289
 msgid "URL多数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1285
+#: templates/admin/page-form-edit.php:1292
 msgid "URLが3個以上含まれる場合に加算するスコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1289
+#: templates/admin/page-form-edit.php:1296
 msgid "同一IPの繰り返し"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1292
+#: templates/admin/page-form-edit.php:1299
 msgid "同一IPから1時間以内に規定回数以上の送信がある場合に加算するスコア（レートリミットが有効な場合は最大送信回数を基準にします）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1298
+#: templates/admin/page-form-edit.php:1305
 msgid "判定の仕組み"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1299
+#: templates/admin/page-form-edit.php:1306
 msgid "各項目のスコアを合計し、閾値と比較してアクションを決定します。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1302
+#: templates/admin/page-form-edit.php:1309
 msgid "スコア合計 ≥ ブロック閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1303
+#: templates/admin/page-form-edit.php:1310
 msgid "送信をブロック。送信者には完了画面を表示するが、データは保存されません。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1306
+#: templates/admin/page-form-edit.php:1313
 msgid "スコア合計 ≥ 保留閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1307
+#: templates/admin/page-form-edit.php:1314
 msgid "送信を保留。データは保存され、管理者にスパム疑い通知メールが届きます。送信者への自動返信は送られません。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1310
+#: templates/admin/page-form-edit.php:1317
 msgid "それ以外"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1311
+#: templates/admin/page-form-edit.php:1318
 msgid "通常の送信として処理します。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1335
-#: templates/admin/page-form-edit.php:1391
+#: templates/admin/page-form-edit.php:1342
+#: templates/admin/page-form-edit.php:1398
 msgid "フレーズ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1336
+#: templates/admin/page-form-edit.php:1343
 msgid "タイプ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1337
-#: templates/admin/page-form-edit.php:1395
+#: templates/admin/page-form-edit.php:1344
+#: templates/admin/page-form-edit.php:1402
 msgid "セクション"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1338
-#: templates/admin/page-form-edit.php:1406
+#: templates/admin/page-form-edit.php:1345
+#: templates/admin/page-form-edit.php:1413
 #: templates/admin/page-submissions.php:461
 msgid "スコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1339
-#: templates/admin/page-form-edit.php:1410
+#: templates/admin/page-form-edit.php:1346
+#: templates/admin/page-form-edit.php:1417
 #: templates/admin/page-form-list.php:109
 msgid "有効"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1340
+#: templates/admin/page-form-edit.php:1347
 #: templates/admin/page-mail-logs.php:215
 #: templates/admin/page-submissions.php:463
 msgid "操作"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1347
+#: templates/admin/page-form-edit.php:1354
 msgid "＋ フレーズを追加"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1348
+#: templates/admin/page-form-edit.php:1355
 msgid "全クリア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1349
+#: templates/admin/page-form-edit.php:1356
 msgid "デフォルトに戻す"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1350
+#: templates/admin/page-form-edit.php:1357
 msgid "☁ クラウドから取得"
 msgstr ""
 
 #. translators: 1: date, 2: version
-#: templates/admin/page-form-edit.php:1358
+#: templates/admin/page-form-edit.php:1365
 msgid "最終取得: %1$s　バージョン: %2$s"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1364
+#: templates/admin/page-form-edit.php:1371
 msgid "クラウドからの取得: 未実施"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1373
+#: templates/admin/page-form-edit.php:1380
 msgid "NGフレーズ追加"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1379
+#: templates/admin/page-form-edit.php:1386
 msgid "マッチ方式"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1381
+#: templates/admin/page-form-edit.php:1388
 msgid "部分一致（含む）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1382
+#: templates/admin/page-form-edit.php:1389
 msgid "正規表現（上級者向け）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1385
-#: templates/admin/page-form-edit.php:1386
+#: templates/admin/page-form-edit.php:1392
+#: templates/admin/page-form-edit.php:1393
 msgid "例:"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1398
+#: templates/admin/page-form-edit.php:1405
 msgid "① 挨拶文"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1399
+#: templates/admin/page-form-edit.php:1406
 msgid "② 本文"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1400
+#: templates/admin/page-form-edit.php:1407
 msgid "③ 締めの言葉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1401
+#: templates/admin/page-form-edit.php:1408
 msgid "共通（どこでも）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1423
+#: templates/admin/page-form-edit.php:1430
 msgid "IPブロックリスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1426
+#: templates/admin/page-form-edit.php:1433
 msgid "ブロックするIPアドレス"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1429
+#: templates/admin/page-form-edit.php:1436
 msgid "カンマ区切りでIPアドレスを指定してください。例: 192.168.1.1, 10.0.0.1"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1434
+#: templates/admin/page-form-edit.php:1441
 msgid "NGフレーズ検証ツール"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1435
+#: templates/admin/page-form-edit.php:1442
 msgid "テキストを入力してスパム判定をシミュレーションできます。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1440
+#: templates/admin/page-form-edit.php:1447
 msgid "ここに検証したいテキストを入力してください..."
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1444
+#: templates/admin/page-form-edit.php:1451
 msgid "判定する"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1455
+#: templates/admin/page-form-edit.php:1462
 msgid "ドメインブロック設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1459
-#: templates/admin/page-form-edit.php:1465
+#: templates/admin/page-form-edit.php:1466
+#: templates/admin/page-form-edit.php:1472
 msgid "ドメインブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1462
+#: templates/admin/page-form-edit.php:1469
 msgid "メールアドレスのドメインがリストに含まれる場合、スコアを加算またはブロックします。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1474
-#: templates/admin/page-form-edit.php:1541
+#: templates/admin/page-form-edit.php:1481
+#: templates/admin/page-form-edit.php:1548
 msgid "アクション"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1477
-#: templates/admin/page-form-edit.php:1544
+#: templates/admin/page-form-edit.php:1484
+#: templates/admin/page-form-edit.php:1551
 msgid "即時ブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1478
-#: templates/admin/page-form-edit.php:1545
+#: templates/admin/page-form-edit.php:1485
+#: templates/admin/page-form-edit.php:1552
 msgid "スコア加算"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1483
-#: templates/admin/page-form-edit.php:1550
+#: templates/admin/page-form-edit.php:1490
+#: templates/admin/page-form-edit.php:1557
 msgid "スコア加算値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1486
-#: templates/admin/page-form-edit.php:1553
+#: templates/admin/page-form-edit.php:1493
+#: templates/admin/page-form-edit.php:1560
 msgid "アクションが「スコア加算」の場合に加算される値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1490
+#: templates/admin/page-form-edit.php:1497
 msgid "ブロックドメインリスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1498
+#: templates/admin/page-form-edit.php:1505
 msgid "1行に1ドメインを入力してください。例: example.com"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1508
+#: templates/admin/page-form-edit.php:1515
 msgid "企業名ブロック設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1512
-#: templates/admin/page-form-edit.php:1518
+#: templates/admin/page-form-edit.php:1519
+#: templates/admin/page-form-edit.php:1525
 msgid "企業名ブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1515
+#: templates/admin/page-form-edit.php:1522
 msgid "指定フィールドの値がリストに含まれる場合、スコアを加算またはブロックします。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1527
+#: templates/admin/page-form-edit.php:1534
 msgid "対象フィールド"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1537
+#: templates/admin/page-form-edit.php:1544
 msgid "企業名が入力されるフィールドを選択してください。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1557
+#: templates/admin/page-form-edit.php:1564
 msgid "ブロック企業名リスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1564
+#: templates/admin/page-form-edit.php:1571
 msgid "迷惑株式会社"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1565
+#: templates/admin/page-form-edit.php:1572
 msgid "1行に1企業名（部分一致）を入力してください。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1591
+#: templates/admin/page-form-edit.php:1598
 msgid "利用可能な変数：{label}（項目名）、{min}（最小値）、{max}（最大値）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1634
+#: templates/admin/page-form-edit.php:1641
 msgid "プレビュー"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1636
+#: templates/admin/page-form-edit.php:1643
 msgid "別タブで開く"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1643
+#: templates/admin/page-form-edit.php:1650
 msgid "デスクトップ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1644
+#: templates/admin/page-form-edit.php:1651
 msgid "タブレット"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1645
+#: templates/admin/page-form-edit.php:1652
 msgid "スマホ"
 msgstr ""
 

@@ -1427,6 +1427,8 @@
             // Turnstile settings
             var turnstileEnabled = document.getElementById('shedform-turnstile-enabled');
             if (turnstileEnabled) data.settings.turnstile_enabled = turnstileEnabled.checked ? '1' : '0';
+            var turnstileRequire = document.getElementById('shedform-turnstile-require');
+            if (turnstileRequire) data.settings.turnstile_require_keys = turnstileRequire.checked ? '1' : '0';
 
             var turnstileSelectKeys = ['turnstile_theme', 'turnstile_size'];
             turnstileSelectKeys.forEach(function (key) {

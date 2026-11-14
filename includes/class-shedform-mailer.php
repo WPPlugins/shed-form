@@ -143,7 +143,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				}
 			}
 
-			$result = wp_mail( $to_list, $subject, $body, $headers, $this->attachments );
+			$result = $this->send_plain( $to_list, $subject, $body, $headers, $this->attachments );
 
 			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
@@ -246,7 +246,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				}
 			}
 
-			$result = wp_mail( $to, $subject, $body, $headers );
+			$result = $this->send_plain( $to, $subject, $body, $headers );
 
 			if ( ! $result && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
@@ -277,20 +277,40 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 		/**
 		 * テンプレート変数を置換する
 		 */
-		public function replace_variables( string $template ): string {
+		/**
+		 * メールを送る。送信の間だけ、wp_mail_content_type を text/plain に固定する。
+		 *
+		 * 入力は、そのまま保存し、タグを除かない（1.13.2〜）。他のプラグインが、サイト全体のメールを HTML に変えていても、
+		 * このメールは、HTML として解釈されない（入力されたタグが効かない）。送信のあとは、固定を外す。
+		 *
+		 * @param string|string[] $to          宛先
+		 * @param string[]        $attachments 添付
+		 */
+		private function send_plain( $to, string $subject, string $body, array $headers, array $attachments = array() ): bool {
+			return shedform_mail_plain( $to, $subject, $body, $headers, $attachments );
+		}
+
+		/**
+		 * テンプレートの差し込みを解決する。
+		 *
+		 * @param string        $template テンプレート
+		 * @param callable|null $escape   入力された値（項目の値・{all_fields}）に、かける変換。出力先の記法を無効にするため
+		 *                                （例: Google Chat の `<URL|文字>`）。メールは、text/plain なので、不要。
+		 */
+		public function replace_variables( string $template, ?callable $escape = null ): string {
 			$replacements = array(
 				'{site_name}'  => get_bloginfo( 'name' ),
 				'{site_url}'   => home_url(),
 				'{domain}'     => wp_parse_url( home_url(), PHP_URL_HOST ),
 				'{date}'       => wp_date( 'Y-m-d H:i:s' ),
 				'{serial}'     => $this->serial,
-				'{all_fields}' => $this->build_all_fields(),
+				'{all_fields}' => $escape ? (string) $escape( $this->build_all_fields() ) : $this->build_all_fields(),
 			);
 
 			// {subject} の置換（後方互換）
 			$subject_value = '';
 			if ( isset( $this->values['shedform_subject'] ) ) {
-				$subject_value = $this->values['shedform_subject'];
+				$subject_value = $escape ? (string) $escape( (string) $this->values['shedform_subject'] ) : $this->values['shedform_subject'];
 			}
 			$replacements['{subject}'] = $subject_value;
 
@@ -304,7 +324,7 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				if ( is_array( $value ) ) {
 					$value = implode( '、', $value );
 				}
-				$replacements[ '{' . $key . '}' ] = $value;
+				$replacements[ '{' . $key . '}' ] = $escape ? (string) $escape( (string) $value ) : $value;
 			}
 
 			return str_replace(

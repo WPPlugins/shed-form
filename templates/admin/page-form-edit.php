@@ -1164,6 +1164,13 @@ $column_counts = array(
 								<?php esc_html_e( '有効にする', 'shed-form' ); ?>
 							</label>
 							<p class="description"><?php esc_html_e( 'フォーム送信時に Cloudflare Turnstile による BOT 判定を行います。', 'shed-form' ); ?></p>
+							<p>
+								<label>
+									<input type="checkbox" id="shedform-turnstile-require" name="turnstile_require_keys" value="1" <?php checked( $settings['turnstile_require_keys'] ?? '1', '1' ); ?>>
+									<?php esc_html_e( 'キーが未設定のときは、送信を受け付けない（推奨）', 'shed-form' ); ?>
+								</label>
+							</p>
+							<p class="description"><?php esc_html_e( 'オフにすると、Shed Turnstile のキーが未設定・誤りのとき、Turnstile の検証なしで送信を受け付けます（防御がないまま公開されます）。', 'shed-form' ); ?></p>
 						</td>
 					</tr>
 					<tr>
