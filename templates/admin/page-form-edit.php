@@ -130,6 +130,8 @@ $column_counts = array(
 	<div class="shedform-tab-content" id="shedform-tab-fields">
 		<?php shedform_render_turnstile_gap_notice( (int) $form_id ); ?>
 		<?php shedform_render_input_limit_notice( (int) $form_id, $fields ); ?>
+		<?php shedform_render_field_type_notice( (int) $form_id, $fields ); ?>
+		<?php shedform_render_rule_notice( (int) $form_id, $fields ); ?>
 		<!-- レイアウト設定（フィールドタブ内） -->
 		<div class="shedform-layout-bar">
 			<label for="shedform-layout-style"><?php esc_html_e( 'レイアウト', 'shed-form' ); ?></label>

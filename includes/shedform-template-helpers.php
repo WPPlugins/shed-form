@@ -176,15 +176,20 @@ function shedform_render_field_input( array $field, array $values, array $errors
 
 	// 本体にない種類（拡張が追加した種類）は、拡張が描画する
 	if ( ! in_array( $type, shedform_core_field_types(), true ) ) {
-		/**
-		 * 拡張が追加したフィールドの種類を描画する。
-		 *
-		 * @param array $field  フィールド（DB行）
-		 * @param array $values 入力値
-		 * @param array $errors エラー
-		 */
-		do_action( 'shedform_render_field_' . sanitize_key( $type ), $field, $values, $errors );
-		return;
+		if ( has_action( 'shedform_render_field_' . sanitize_key( $type ) ) ) {
+			/**
+			 * 拡張が追加したフィールドの種類を描画する。
+			 *
+			 * @param array $field  フィールド（DB行）
+			 * @param array $values 入力値
+			 * @param array $errors エラー
+			 */
+			do_action( 'shedform_render_field_' . sanitize_key( $type ), $field, $values, $errors );
+			return;
+		}
+		// 描画する拡張がない種類（インポートで入った url・password など）は、テキスト欄として描画する。
+		// 黙って入力欄を空にすると、必須の項目があるフォームが、送信できなくなる。
+		$type = 'text';
 	}
 
 	// 初回表示時: 値が空なら、URL パラメーター（許可された値のみ）、次に default_value（動的変数を解決）

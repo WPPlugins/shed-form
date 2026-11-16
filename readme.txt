@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.13.3
+Stable tag: 1.13.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ Shed Form は、日本の Web サイトに特化した WordPress 用お問い合
 2. Activate the plugin through the 'Plugins' menu in WordPress.
 3. Go to **Shed Form → Form List** to create your first form.
 4. Copy the generated shortcode (e.g. `[shedform_form id="1"]`) and paste it into any page or post.
-5. (Recommended) Set up Cloudflare Turnstile for spam protection under **Shed Form → Settings**.
+5. (Recommended) For spam protection with Cloudflare Turnstile, install and activate the plugin **Shed Turnstile** and set its Site Key and Secret Key. Then turn Turnstile on for each form in the form editor.
 
 == Frequently Asked Questions ==
 
@@ -68,7 +68,11 @@ The plugin scores submission content against NG (blocked) phrases. When the scor
 
 = Does this plugin support Cloudflare Turnstile? =
 
-Yes. Create a Turnstile site in your Cloudflare dashboard, enter the Site Key and Secret Key in **Shed Form → Settings → Turnstile**, and enable it per form in the form editor.
+Yes, through the separate plugin Shed Turnstile. Create a Turnstile site in your Cloudflare dashboard, install and activate Shed Turnstile, and enter the Site Key and Secret Key in its settings (or define SHEDTURN_SITE_KEY and SHEDTURN_SECRET_KEY in wp-config.php). Then enable Turnstile per form in the form editor. **Shed Form → Settings** shows whether Shed Turnstile is active and its keys are set.
+
+= What happens if a form uses Turnstile but the keys are missing? =
+
+A form with Turnstile turned on refuses to send while the Shed Turnstile keys are missing, so a submission is never accepted without a check (the form setting "Refuse to send when the keys are missing", on by default for new forms). Forms that already used Turnstile before version 1.13.2 keep accepting submissions and are listed in a warning in the admin screens; turn the setting on for them.
 
 = What happens when a form reaches its expiration date? =
 
@@ -95,7 +99,7 @@ This plugin connects to external services in the following cases:
 
 = Cloudflare Turnstile =
 
-When Turnstile spam protection is enabled in the form settings, this plugin sends verification requests to Cloudflare's API during form submission.
+When Turnstile spam protection is enabled in the form settings, the plugin Shed Turnstile (which this plugin uses for Turnstile) sends verification requests to Cloudflare's API during form submission. Shed Form itself does not contact Cloudflare.
 
 * Service: [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/)
 * Privacy Policy: [https://www.cloudflare.com/privacypolicy/](https://www.cloudflare.com/privacypolicy/)
@@ -134,6 +138,13 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.13.5 =
+* Change: The warning about validation rules that Shed Form does not implement now tells apart the rule email_format on a field of type email. The field type already checks the email format, so that rule is not needed and can simply be deleted. It is shown as a note, not as a warning that asks you to fix something, and a form that has only such rules is not listed.
+
+= 1.13.4 =
+* Fix: A field whose type the form screen cannot draw (for example the types "url" or "password" that can arrive from a form imported from another plugin) used to show an empty row. If it was required, the form could not be sent. Such a field is now shown as a text field, and the form edit screen lists the fields concerned.
+* New: Validation rules that Shed Form does not implement (email_format, tel_format, url_format, zip_format, numeric, alpha, alphanumeric, katakana, hiragana, written by older versions of the MW WP Form Importer) had no effect. The form edit screen and the Shed Form admin pages now list the fields that have them and show the rule to use instead.
 
 = 1.13.3 =
 * Fix: Updating from 1.13.1 or earlier stopped the site with a fatal error ("Class Shedform_Form_Manager not found") on sites that have a form with Turnstile turned on. The update step now loads the classes it needs.
@@ -483,6 +494,12 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.13.4 =
+Fixes forms with a field type that could not be drawn (for example "url" from an imported form): they showed an empty row and could not be sent when the field was required. Such fields are now shown as text fields.
+
+= 1.13.3 =
+Fixes a fatal error when updating from 1.13.1 or earlier on sites with a Turnstile form. Text is now saved as typed. A Turnstile form with missing keys now refuses to send (existing forms keep working with a warning). Back up first.
 
 = 1.13.2 =
 Text is now saved exactly as typed (fixes lost text around "<" and ">" and removed percent-encoding in URLs). A form with Turnstile on and missing keys now refuses to send, except forms that already used Turnstile before this update, which keep working and show a warning.
