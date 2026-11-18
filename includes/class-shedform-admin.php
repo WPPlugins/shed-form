@@ -99,6 +99,10 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				$form_id = absint( $_GET['form_id'] );
 				check_admin_referer( 'shedform_delete_form_' . $form_id );
 
+				// 「送信履歴も削除する」を選んだときだけ、送信履歴も（項目・メモ・添付ファイルごと）削除する。既定は、残す（従来どおり）。
+				if ( isset( $_GET['delete_submissions'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['delete_submissions'] ) ) ) {
+					shedform_delete_all_submissions_of_form( $form_id );
+				}
 				Shedform_Form_Manager::delete( $form_id );
 				wp_safe_redirect( admin_url( 'admin.php?page=shedform-forms' ) );
 				exit;
@@ -357,6 +361,12 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				update_option( 'shedform_default_from_name', sanitize_text_field( wp_unslash( $_POST['shedform_default_from_name'] ?? '' ) ) );
 				update_option( 'shedform_default_from_email', sanitize_email( wp_unslash( $_POST['shedform_default_from_email'] ?? '' ) ) );
 				update_option( 'shedform_show_credit', isset( $_POST['shedform_show_credit'] ) ? '1' : '0' );
+				// メール送信履歴の保持期間（日。0 = 無期限）。変えたときは、最初の削除まで 1 時間の猶予をおく。
+				$mail_days = shedform_sanitize_retention_days( intval( wp_unslash( $_POST['shedform_mail_log_retention_days'] ?? 0 ) ) );
+				if ( $mail_days !== shedform_sanitize_retention_days( get_option( 'shedform_mail_log_retention_days', '0' ) ) ) {
+					update_option( 'shedform_mail_log_retention_armed_at', time() + HOUR_IN_SECONDS, false );
+				}
+				update_option( 'shedform_mail_log_retention_days', (string) $mail_days );
 				$notice = __( '設定を保存しました。', 'shed-form' );
 			}
 
@@ -400,6 +410,18 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$sort_order  = absint( $_POST['sort_order'] ?? 0 );
 			$row_id      = absint( $_POST['row_id'] ?? 0 );
 			$col_index   = absint( $_POST['col_index'] ?? 0 );
+
+			// フィールドのキー: 内部で使う名前は使えない。同じフォームの中で、重複もさせない。
+			if ( '' !== $field_key ) {
+				if ( shedform_is_reserved_field_key( $field_key ) ) {
+					wp_send_json_error( __( 'このフィールドキーは、Shed Form が内部で使う名前のため、使えません。別のキーにしてください。', 'shed-form' ) );
+				}
+				foreach ( Shedform_Field_Manager::get_by_form( $form_id ) as $existing_field ) {
+					if ( (string) $existing_field['field_key'] === $field_key && (int) $existing_field['id'] !== $field_id ) {
+						wp_send_json_error( __( 'このフィールドキーは、このフォームですでに使われています。別のキーにしてください。', 'shed-form' ) );
+					}
+				}
+			}
 
 			// options: sanitize_text_field を再帰適用（ラベル・値はプレーンテキスト）
 			$options_raw = isset( $_POST['options'] ) ? sanitize_text_field( wp_unslash( $_POST['options'] ) ) : null;
@@ -664,7 +686,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 
 			// Single-line settings (sanitize with sanitize_text_field).
 			$text_keys = array(
-				'save_submission', 'file_save_to_server',
+				'save_submission', 'save_mail_log', 'notify_no_content', 'file_save_to_server',
 				'form_max_width',
 			'expiry_enabled', 'expiry_start', 'expiry_end',
 				'serial_enabled', 'serial_prefix', 'serial_digits',
@@ -683,6 +705,26 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				if ( isset( $settings[ $key ] ) ) {
 					Shedform_Settings::set( $form_id, $key, sanitize_text_field( $settings[ $key ] ) );
 				}
+			}
+
+			// 拡張（アドオン）の設定キー。拡張が、フィルターで、自分のキーを登録すると、フォーム編集画面の保存で、保存される（1 行のテキストとして）。
+			$extra_keys = apply_filters( 'shedform_setting_keys', array(), $form_id );
+			if ( is_array( $extra_keys ) ) {
+				foreach ( $extra_keys as $extra_key ) {
+					$extra_key = is_string( $extra_key ) ? sanitize_key( $extra_key ) : '';
+					if ( '' !== $extra_key && isset( $settings[ $extra_key ] ) && is_scalar( $settings[ $extra_key ] ) ) {
+						Shedform_Settings::set( $form_id, $extra_key, sanitize_text_field( (string) $settings[ $extra_key ] ) );
+					}
+				}
+			}
+
+			// 送信履歴の保持期間（日。0 = 無期限）。変えたときは、最初の削除まで 1 時間の猶予をおく（取り消せるように）。
+			if ( isset( $settings['retention_days'] ) ) {
+				$new_days = shedform_sanitize_retention_days( $settings['retention_days'] );
+				if ( $new_days !== shedform_retention_days( $form_id ) ) {
+					Shedform_Settings::set( $form_id, 'retention_armed_at', (string) ( time() + HOUR_IN_SECONDS ) );
+				}
+				Shedform_Settings::set( $form_id, 'retention_days', (string) $new_days );
 			}
 
 			// 受付番号スタート位置（UI は「次の受付番号 N」で受け取り、内部は「発番済み N-1」で保存）
@@ -977,7 +1019,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			$submission_id = absint( $_POST['submission_id'] ?? 0 );
 			$status        = absint( $_POST['status'] ?? 0 );
 
-			$allowed_statuses = array( 0, 1, 2, 9 );
+			$allowed_statuses = array( 0, 1, 2, 9, 10 );
 			if ( ! in_array( $status, $allowed_statuses, true ) ) {
 				wp_send_json_error( __( '無効なステータスです。', 'shed-form' ) );
 			}
@@ -1000,6 +1042,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				1 => __( '既読', 'shed-form' ),
 				2 => __( '対応済み', 'shed-form' ),
 				9 => __( '保留', 'shed-form' ),
+				10 => __( 'ブロック', 'shed-form' ),
 			);
 
 			wp_send_json_success( array(
@@ -1123,9 +1166,18 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			// キーワードフィルタを SQL レベルで実施（PHP 側で全件ロードを避ける）
 			if ( '' !== $keyword ) {
 				$like     = '%' . $wpdb->esc_like( $keyword ) . '%';
-				$where[]  = "(s.serial_number LIKE %s OR EXISTS (SELECT 1 FROM {$table_fields} kf WHERE kf.submission_id = s.id AND kf.field_value LIKE %s))";
-				$params[] = $like;
-				$params[] = $like;
+				$kw_cond  = shedform_filter_keyword_condition(
+					array(
+						'sql'    => "(s.serial_number LIKE %s OR EXISTS (SELECT 1 FROM {$table_fields} kf WHERE kf.submission_id = s.id AND kf.field_value LIKE %s))",
+						'params' => array( $like, $like ),
+					),
+					$keyword,
+					'csv'
+				);
+				$where[]  = $kw_cond['sql'];
+				foreach ( $kw_cond['params'] as $kw_param ) {
+					$params[] = $kw_param;
+				}
 			}
 
 			$where_sql  = implode( ' AND ', $where );
@@ -1156,6 +1208,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				1 => __( '既読', 'shed-form' ),
 				2 => __( '対応済み', 'shed-form' ),
 				9 => __( '保留', 'shed-form' ),
+				10 => __( 'ブロック', 'shed-form' ),
 			);
 
 			$date_str    = wp_date( 'Ymd' );
@@ -1176,7 +1229,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			foreach ( $all_field_keys as $fk ) {
 				$csv_header[] = $all_field_labels[ $fk ] ?? $fk;
 			}
-			fputcsv( $output, $csv_header );
+			fputcsv( $output, $csv_header, ',', '"', '\\' ); // PHP 8.4: escape 引数の省略は非推奨。従来の既定値を明示する。
 
 			// 2回目以降: 500件ずつバッチ処理してメモリを節約
 			$batch_size = 500;
@@ -1199,6 +1252,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					),
 					ARRAY_A
 				);
+				// 値の読み出し用フィルター（復号など）を通す
+				$field_rows = shedform_prepare_field_rows( (array) $field_rows );
 
 				$batch_map = array();
 				foreach ( $field_rows as $fr ) {
@@ -1222,7 +1277,7 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 					foreach ( $all_field_keys as $fk ) {
 						$row[] = self::csv_escape( $batch_map[ $sid ][ $fk ] ?? '' );
 					}
-					fputcsv( $output, $row );
+					fputcsv( $output, $row, ',', '"', '\\' );
 				}
 
 				$offset += $batch_size;
@@ -1472,15 +1527,35 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 				}
 			}
 
+			// 差出人と返信先を復元する（保存されていない古い履歴は、従来どおり、サイトの既定の差出人・返信先なし）。改行は除き、形式を確かめる。
+			$from_header = trim( (string) preg_replace( '/\s*[\r\n]+\s*/', ' ', (string) ( $log['from_header'] ?? '' ) ) );
+			if ( '' !== $from_header && 1 === preg_match( '/<([^<>]+)>\s*$/', $from_header, $from_m ) && is_email( $from_m[1] ) ) {
+				$headers[] = 'From: ' . $from_header;
+			}
+			$reply_to = str_replace( array( "\r", "\n" ), '', (string) ( $log['reply_to'] ?? '' ) );
+			if ( '' !== $reply_to && is_email( $reply_to ) ) {
+				$headers[] = 'Reply-To: ' . $reply_to;
+			}
+
 			$result = shedform_mail_plain( $log['to_email'], $log['subject'], $log['body'], $headers );
 
 			// 再送信ログを記録
+			// 元の送信のフォームが、「メール送信履歴に保存しない」設定なら、再送も記録しない。
+			$resend_form_id = 0;
+			if ( ! empty( $log['submission_id'] ) ) {
+				$resend_form_id = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+					$wpdb->prepare( "SELECT form_id FROM {$wpdb->prefix}shedform_submissions WHERE id = %d", (int) $log['submission_id'] ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is $wpdb->prefix plus a fixed name
+				);
+			}
 			shedform_log_mail( array(
+				'form_id'       => $resend_form_id,
 				'submission_id' => $log['submission_id'] ? (int) $log['submission_id'] : null,
 				'mail_type'     => $log['mail_type'],
 				'to_email'      => $log['to_email'],
 				'cc_email'      => $cc_list,
 				'bcc_email'     => $bcc_list,
+				'from_header'   => $from_header,
+				'reply_to'      => $reply_to,
 				'subject'       => $log['subject'],
 				'body'          => $log['body'],
 				'status'        => $result ? 'sent' : 'failed',
@@ -1529,10 +1604,8 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 
 			// フィールド値を取得してメール送信
 			$form_id = (int) $submission['form_id'];
-			$fields  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->prepare( "SELECT * FROM {$table_fields} WHERE submission_id = %d ORDER BY id ASC", $submission_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table_fields is built from $wpdb->prefix
-				ARRAY_A
-			);
+			// 読み出し用フィルター（復号など）を通した、項目の行を取得する
+			$fields  = shedform_get_submission_field_rows( $submission_id );
 
 			$values = array();
 			foreach ( $fields as $f ) {

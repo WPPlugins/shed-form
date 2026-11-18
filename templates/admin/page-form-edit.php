@@ -899,6 +899,36 @@ $column_counts = array(
 				</td>
 			</tr>
 			<tr>
+				<th><label for="shedform-notify-no-content"><?php esc_html_e( '通知に入力内容を載せない', 'shed-form' ); ?></label></th>
+				<td>
+					<label>
+						<input type="hidden" name="notify_no_content" value="0">
+						<input type="checkbox" id="shedform-notify-no-content" name="notify_no_content" value="1" <?php checked( $settings['notify_no_content'] ?? '0', '1' ); ?>>
+						<?php esc_html_e( '管理者への通知（メール・Google Chat・LINE）に、入力内容を含めない', 'shed-form' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( '件名と本文は、定型の通知（フォーム名・日時・受付番号・管理画面へのリンク）になります。入力内容は、管理画面の送信履歴で確認します。メール送信履歴にも、入力内容は残りません。入力した人への自動返信は、この設定の対象外です。', 'shed-form' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th><label for="shedform-retention-days"><?php esc_html_e( '送信履歴の保持期間', 'shed-form' ); ?></label></th>
+				<td>
+					<input type="number" id="shedform-retention-days" name="retention_days" min="0" max="<?php echo esc_attr( SHEDFORM_RETENTION_MAX_DAYS ); ?>" step="1" class="small-text" value="<?php echo esc_attr( (string) ( (int) ( $settings['retention_days'] ?? 0 ) ) ); ?>" data-shedform-retention="form" data-form-id="<?php echo esc_attr( (string) $form_id ); ?>"> <?php esc_html_e( '日', 'shed-form' ); ?>
+					<p class="description"><?php esc_html_e( '0（または空）は、無期限（既定）。日数を指定すると、それより古い送信履歴を、項目・メモ・添付ファイルと一緒に、1 日 1 回の定期処理で自動削除します。削除したデータは、元に戻せません。', 'shed-form' ); ?></p>
+					<p class="description shedform-retention-note" style="color:#b32d2e;"></p>
+				</td>
+			</tr>
+			<tr>
+				<th><label for="shedform-save-mail-log"><?php esc_html_e( 'メール送信履歴', 'shed-form' ); ?></label></th>
+				<td>
+					<label>
+						<input type="hidden" name="save_mail_log" value="0">
+						<input type="checkbox" id="shedform-save-mail-log" name="save_mail_log" value="1" <?php checked( $settings['save_mail_log'] ?? '1', '1' ); ?>>
+						<?php esc_html_e( '送信したメール（宛先・件名・本文）を、メール送信履歴に保存する', 'shed-form' ); ?>
+					</label>
+					<p class="description"><?php esc_html_e( 'チェックを外すと、このフォームのメールは、メール送信履歴に残りません（個人情報を残したくない場合）。残さないと、失敗したメールの再送もできません。', 'shed-form' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row"><?php esc_html_e( '添付ファイルの保存', 'shed-form' ); ?></th>
 				<td>
 					<label>
@@ -1309,7 +1339,7 @@ $column_counts = array(
 					<table style="border-collapse:collapse;font-size:13px;width:100%;">
 						<tr style="background:#fff;">
 							<td style="padding:4px 10px;border:1px solid #dcdcde;font-weight:600;"><?php esc_html_e( 'スコア合計 ≥ ブロック閾値', 'shed-form' ); ?></td>
-							<td style="padding:4px 10px;border:1px solid #dcdcde;"><?php esc_html_e( '送信をブロック。送信者には完了画面を表示するが、データは保存されません。', 'shed-form' ); ?></td>
+							<td style="padding:4px 10px;border:1px solid #dcdcde;"><?php esc_html_e( '送信をブロック。送信者には完了画面を表示するが、メールは送らず、送信履歴に「ブロック」として記録されます。', 'shed-form' ); ?></td>
 						</tr>
 						<tr style="background:#fff;">
 							<td style="padding:4px 10px;border:1px solid #dcdcde;font-weight:600;"><?php esc_html_e( 'スコア合計 ≥ 保留閾値', 'shed-form' ); ?></td>

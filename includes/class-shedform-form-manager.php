@@ -19,6 +19,9 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 		public static function create( string $title ) {
 			global $wpdb;
 
+			// タイトル列は 200 文字まで。超えると、DB に入らず、黙って失敗するため、切り詰める。
+			$title = mb_substr( $title, 0, 200 );
+
 			$table = $wpdb->prefix . 'shedform_forms';
 			$now   = current_time( 'mysql' );
 
@@ -252,9 +255,9 @@ if ( ! class_exists( 'Shedform_Form_Manager' ) ) {
 				$wpdb->insert(
 					$settings_table,
 					array(
-						'form_id'     => $new_form_id,
-						'setting_key' => $setting['setting_key'],
-						'value'       => $setting['value'],
+						'form_id'       => $new_form_id,
+						'setting_key'   => $setting['setting_key'],
+						'setting_value' => $setting['setting_value'],
 					),
 					array( '%d', '%s', '%s' )
 				);

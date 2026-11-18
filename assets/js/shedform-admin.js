@@ -123,6 +123,12 @@
             link.addEventListener('click', function (e) {
                 if (!confirm(shedformAdmin.i18n.confirm_delete_form)) {
                     e.preventDefault();
+                    return;
+                }
+                // 送信履歴がある場合は、あわせて削除するか、別に確認する（OK = 送信履歴も削除、キャンセル = 送信履歴は残す）
+                var subs = parseInt(link.getAttribute('data-submissions'), 10) || 0;
+                if (subs > 0 && confirm('このフォームの送信履歴 ' + subs + ' 件も、あわせて削除しますか？\n\nOK: 送信履歴も削除する（元に戻せません）\nキャンセル: 送信履歴は残す')) {
+                    link.href = link.href + (link.href.indexOf('?') >= 0 ? '&' : '?') + 'delete_submissions=1';
                 }
             });
         });
@@ -1400,6 +1406,20 @@
             // Save submission & file storage
             var saveSubmission = document.getElementById('shedform-save-submission');
             if (saveSubmission) data.settings.save_submission = saveSubmission.checked ? '1' : '0';
+            var retentionDays = document.getElementById('shedform-retention-days');
+            if (retentionDays) data.settings.retention_days = retentionDays.value || '0';
+            // 拡張（アドオン）の設定: data-shedform-setting="キー" を付けた入力を、そのまま送る（キーは、PHP 側のフィルター shedform_setting_keys で許可されたものだけが保存される）
+            document.querySelectorAll('[data-shedform-setting]').forEach(function (el) {
+                var key = el.getAttribute('data-shedform-setting');
+                if (!key) return;
+                if (el.type === 'checkbox') { data.settings[key] = el.checked ? '1' : '0'; }
+                else if (el.type === 'radio') { if (el.checked) data.settings[key] = el.value; }
+                else { data.settings[key] = el.value; }
+            });
+            var notifyNoContent = document.getElementById('shedform-notify-no-content');
+            if (notifyNoContent) data.settings.notify_no_content = notifyNoContent.checked ? '1' : '0';
+            var saveMailLog = document.getElementById('shedform-save-mail-log');
+            if (saveMailLog) data.settings.save_mail_log = saveMailLog.checked ? '1' : '0';
 
             var fileSave = document.getElementById('shedform-file-save-to-server');
             if (fileSave) data.settings.file_save_to_server = fileSave.checked ? '1' : '0';
@@ -1441,8 +1461,10 @@
 
             // Error messages
             var errorKeys = [
-                'error_required', 'error_email', 'error_min_length', 'error_max_length',
-                'error_pattern', 'error_min_value', 'error_max_value',
+                'error_required', 'error_email', 'error_email_confirm', 'error_exclude_carrier',
+                'error_min_length', 'error_max_length', 'error_pattern', 'error_char_type',
+                'error_tel_type', 'error_date_type', 'error_min_value', 'error_max_value',
+                'error_min_checked', 'error_max_checked',
                 'error_general', 'error_session', 'error_turnstile'
             ];
             errorKeys.forEach(function (key) {
@@ -2467,15 +2489,45 @@
             });
         });
 
+        // Retention: show how many items the entered period would delete (nothing is deleted here)
+        document.querySelectorAll('[data-shedform-retention]').forEach(function (input) {
+            var note = input.closest('td').querySelector('.shedform-retention-note');
+            var timer = null;
+            var check = function () {
+                var days = parseInt(input.value, 10) || 0;
+                if (!note) return;
+                if (days < 1) { note.textContent = ''; return; }
+                var fd = new FormData();
+                fd.append('action', 'shedform_retention_count');
+                fd.append('nonce', shedformAdmin.nonce);
+                fd.append('days', String(days));
+                fd.append('kind', input.getAttribute('data-shedform-retention'));
+                fd.append('form_id', input.getAttribute('data-form-id') || '0');
+                fetch(shedformAdmin.ajax_url, { method: 'POST', body: fd })
+                    .then(function (res) { return res.json(); })
+                    .then(function (res) {
+                        if (!res.success) { note.textContent = ''; return; }
+                        note.textContent = res.data.count > 0
+                            ? '現在、' + res.data.days + ' 日より古い ' + res.data.count + ' 件が対象です。保存すると、1 時間後以降の定期処理で削除され、元に戻せません。'
+                            : '';
+                    })
+                    .catch(function () { note.textContent = ''; });
+            };
+            input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 500); });
+            check();
+        });
+
         // Delete all submissions
         var deleteAllBtn = document.getElementById('shedform-delete-all-btn');
         if (deleteAllBtn) {
             deleteAllBtn.addEventListener('click', function () {
-                var total = parseInt(this.getAttribute('data-total'), 10) || 0;
                 var formId = this.getAttribute('data-form-id') || '0';
-                var msg = total > 0
-                    ? total + ' 件の送信データをすべて削除しますか？この操作は取り消せません。'
-                    : '送信データをすべて削除しますか？この操作は取り消せません。';
+                var scopeTotal = parseInt(this.getAttribute('data-scope-total'), 10) || 0;
+                var scopeLabel = this.getAttribute('data-scope-label') || '';
+                // 削除されるのは、絞り込み（ステータス・キーワード・期間）に関係なく、対象のフォームの全件。確認文に、その範囲を出す。
+                var msg = '【' + scopeLabel + '】の送信データ ' + scopeTotal + ' 件を、すべて削除します。\n'
+                    + (formId === '0' ? 'フォームを選んでいないため、全フォームの送信データ（項目・メモ・添付ファイルを含む）が対象です。\n' : '')
+                    + '絞り込み中でも、絞り込みの結果だけではなく、全件が対象です。\nこの操作は取り消せません。削除しますか？';
                 if (!confirm(msg)) return;
 
                 var self = this;

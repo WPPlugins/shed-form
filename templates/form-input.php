@@ -102,6 +102,13 @@ if ( $shedform_max_w !== '' ) {
 		<?php endif; ?>
 
 		<?php
+		// Turnstile: 表示位置（送信ボタンの直前 / 同意チェックボックスの後）。
+		$turnstile_active    = shedform_turnstile_enabled( $form_id ) && function_exists( 'shedturn_enqueue_script' );
+		$turnstile_after_row = $turnstile_active ? shedform_turnstile_after_row_id( $rows, $fields_by_row, (string) ( $settings['turnstile_position'] ?? 'before_submit' ) ) : 0;
+		$turnstile_rendered  = false;
+		?>
+
+		<?php
 		// 条件分岐: 現在の入力値（確認画面から戻った場合はセッション値）に基づいて
 		// 各ターゲットフィールドの初期表示状態を導出する。
 		// 値なし → action='show' ターゲットは非表示、action='hide' ターゲットは表示（初回ロード）
@@ -186,6 +193,12 @@ if ( $shedform_max_w !== '' ) {
 						</div>
 					</td>
 				</tr>
+			<?php
+			if ( $turnstile_active && ! $turnstile_rendered && $row_id === $turnstile_after_row ) {
+				shedform_render_turnstile_widget( $settings, 'tr' );
+				$turnstile_rendered = true;
+			}
+			?>
 			<?php endforeach; ?>
 			</table>
 
@@ -240,6 +253,12 @@ if ( $shedform_max_w !== '' ) {
 						</div>
 					<?php endif; ?>
 				</div>
+			<?php
+			if ( $turnstile_active && ! $turnstile_rendered && $row_id === $turnstile_after_row ) {
+				shedform_render_turnstile_widget( $settings, 'div' );
+				$turnstile_rendered = true;
+			}
+			?>
 			<?php endforeach; ?>
 			</div>
 
@@ -308,6 +327,12 @@ if ( $shedform_max_w !== '' ) {
 						</dd>
 					</div>
 				</div>
+			<?php
+			if ( $turnstile_active && ! $turnstile_rendered && $row_id === $turnstile_after_row ) {
+				shedform_render_turnstile_widget( $settings, 'div' );
+				$turnstile_rendered = true;
+			}
+			?>
 			<?php endforeach; ?>
 			</dl>
 
@@ -374,6 +399,12 @@ if ( $shedform_max_w !== '' ) {
 						</div>
 					</div>
 				</div>
+			<?php
+			if ( $turnstile_active && ! $turnstile_rendered && $row_id === $turnstile_after_row ) {
+				shedform_render_turnstile_widget( $settings, 'div' );
+				$turnstile_rendered = true;
+			}
+			?>
 			<?php endforeach; ?>
 			</div>
 
@@ -402,19 +433,12 @@ if ( $shedform_max_w !== '' ) {
 		endif; ?>
 
 		<?php
-		$turnstile_active = shedform_turnstile_enabled( $form_id ) && function_exists( 'shedturn_enqueue_script' );
-		if ( $turnstile_active ) :
-			shedturn_enqueue_script();
+		// 同意の後に出していない場合（既定・同意の項目がない場合）は、送信ボタンの直前に出す。
+		if ( $turnstile_active && ! $turnstile_rendered ) {
+			shedform_render_turnstile_widget( $settings, 'div' );
+			$turnstile_rendered = true;
+		}
 		?>
-			<div class="wst-turnstile shedform-turnstile">
-				<div class="cf-turnstile"
-					data-sitekey="<?php echo esc_attr( shedturn_get_site_key() ); ?>"
-					data-theme="<?php echo esc_attr( $settings['turnstile_theme'] ?? 'auto' ); ?>"
-					data-size="<?php echo esc_attr( $settings['turnstile_size'] ?? 'normal' ); ?>"
-					data-callback="shedform_turnstile_ready"
-				></div>
-			</div>
-		<?php endif; ?>
 
 		<div class="shedform-actions">
 			<button type="submit" class="shedform-btn shedform-btn-primary"

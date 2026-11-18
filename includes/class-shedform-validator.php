@@ -22,8 +22,8 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 			'halfwidth_katakana'  => '/^[ｦ-ﾟ\s]+$/u',
 			'katakana_all'        => '/^[ァ-ヶーｦ-ﾟ\s]+$/u',
 			'hiragana_katakana'   => '/^[ぁ-んァ-ヶー\s]+$/u',
-			'fullwidth'           => '/^[^\x01-\x7E\xA1-\xDF]+$/u',
-			'halfwidth'           => '/^[\x01-\x7E\xA1-\xDF]+$/',
+			'fullwidth'           => '/^[^\x{01}-\x{7E}\x{FF61}-\x{FF9F}]+$/u',
+			'halfwidth'           => '/^[\x{01}-\x{7E}\x{FF61}-\x{FF9F}]+$/u',
 			'halfwidth_alpha'     => '/^[a-zA-Z]+$/',
 			'halfwidth_num'       => '/^[0-9]+$/',
 			'halfwidth_alphanum'  => '/^[a-zA-Z0-9]+$/',
@@ -33,8 +33,8 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 		const TEL_TYPE_PATTERNS = [
 			'jp_tel'       => '/^0\d{9,10}$/',
 			'jp_mobile'    => '/^0[789]0\d{8}$/',
-			'jp_fixed'     => '/^0[1-9]\d{8,9}$/',
-			'jp_freephone' => '/^0(120|800)\d{6}$/',
+			'jp_fixed'     => '/^0(?!(?:[789]0|120|800|50|20|570|990))[1-9]\d{8}$/',
+			'jp_freephone' => '/^0(?:120\d{6}|800\d{7})$/',
 		];
 
 		/**
@@ -56,6 +56,17 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 					continue;
 				}
 
+				// fileフィールドは required のみサーバー側で検証（MIME・サイズはアップロード処理で実施済み）。
+				// ファイル欄の値は $posted_values に入らない（$_FILES で別に受ける）ため、「POSTに存在しない項目を飛ばす」より前で判定する。
+				if ( $field['field_type'] === 'file' ) {
+					if ( self::is_required( $field ) && ! shedform_file_field_has_upload( $key ) ) {
+						$errors[ $key ] = shedform_resolve_error_message( $form_id, $field, 'required', [
+							'label' => $field['label'] ?? '',
+						] );
+					}
+					continue;
+				}
+
 				// POSTに存在しないフィールドはスキップ
 				if ( ! array_key_exists( $key, $posted_values ) ) {
 					continue;
@@ -63,19 +74,6 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 
 				// hiddenフィールドはバリデーションしない
 				if ( $field['field_type'] === 'hidden' ) {
-					continue;
-				}
-
-				// fileフィールドは required のみサーバー側で検証（MIME・サイズはアップロード処理で実施済み）
-				if ( $field['field_type'] === 'file' ) {
-					if ( ! empty( $field['required'] ) ) {
-						$has_file = ! empty( $_FILES[ $key ]['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified upstream in step_confirm
-						if ( ! $has_file ) {
-							$errors[ $key ] = shedform_resolve_error_message( $form_id, $field, 'required', [
-								'label' => $field['label'] ?? '',
-							] );
-						}
-					}
 					continue;
 				}
 
@@ -98,6 +96,27 @@ if ( ! class_exists( 'Shedform_Validator' ) ) {
 			}
 
 			return $errors;
+		}
+
+		/**
+		 * 必須の指定があるか（required 列、または検証ルールの required。テキスト欄の扱いと同じ）。
+		 *
+		 * @param array $field フィールド行
+		 */
+		private static function is_required( array $field ): bool {
+			if ( ! empty( $field['required'] ) ) {
+				return true;
+			}
+			$rules = json_decode( $field['validation'] ?? '[]', true );
+			if ( is_array( $rules ) && ! empty( $rules ) && ! isset( $rules[0] ) ) {
+				$rules = shedform_convert_legacy_validation( $rules );
+			}
+			foreach ( is_array( $rules ) ? $rules : [] as $r ) {
+				if ( ( $r['rule'] ?? '' ) === 'required' ) {
+					return true;
+				}
+			}
+			return false;
 		}
 	}
 }
@@ -170,7 +189,8 @@ if ( ! function_exists( 'shedform_validate_field' ) ) {
 		$field_type = $field['field_type'];
 
 		// email 形式チェック
-		if ( $field_type === 'email' && ! is_email( $value ) ) {
+		// is_email() は、ローカル部の先頭・末尾・連続するドット（a..b@example.com など）を許すが、メールサーバーは拒否する。
+			if ( $field_type === 'email' && ( ! is_email( $value ) || preg_match( '/^\.|\.\.|\.@/', (string) $value ) ) ) {
 			return shedform_resolve_error_message( $form_id, $field, 'email' );
 		}
 
@@ -208,6 +228,24 @@ if ( ! function_exists( 'shedform_validate_field' ) ) {
 		}
 
 		return '';
+	}
+}
+
+if ( ! function_exists( 'shedform_compile_pattern' ) ) {
+
+	/**
+	 * 検証ルール pattern の値を、preg_match に渡せる形にする。
+	 * 管理画面の入力欄とプリセットは、区切り文字なし（例: ^\d+$）。MW WP Form からの変換ツールは、区切りつき（例: /^\d+$/）で保存する。
+	 * 区切りつき（/ # ~ @ % ! | のいずれかで、始まりと終わりが同じ）なら、そのまま使い、そうでなければ、/ で囲む（u フラグつき）。
+	 *
+	 * @param string $pattern ルールの値。
+	 * @return string
+	 */
+	function shedform_compile_pattern( string $pattern ): string {
+		if ( preg_match( '/^([\/#~@%!|])(.*)\1[imsuxADSUXJ]*$/s', $pattern ) ) {
+			return $pattern;
+		}
+		return '/' . (string) preg_replace( '#(?<!\\\\)/#', '\\/', $pattern ) . '/u';
 	}
 }
 
@@ -278,11 +316,11 @@ if ( ! function_exists( 'shedform_apply_rule' ) ) {
 				break;
 
 			case 'date_type':
-				$dt = \DateTime::createFromFormat( 'Y-m-d', (string) $value );
+				$dt = \DateTime::createFromFormat( '!Y-m-d', (string) $value, wp_timezone() );
 				if ( ! $dt || $dt->format( 'Y-m-d' ) !== (string) $value ) {
 					return 'error';
 				}
-				$today = new \DateTime( 'today' );
+				$today = new \DateTime( 'today', wp_timezone() ); // サイトの時刻帯の今日（0:00）
 				if ( $param === 'birthdate' ) {
 					$max_past = ( clone $today )->modify( '-100 years' );
 					if ( $dt > $today || $dt < $max_past ) {
@@ -334,7 +372,7 @@ if ( ! function_exists( 'shedform_apply_rule' ) ) {
 				set_error_handler( static function() {}, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- temporary suppression of PCRE warnings during ReDoS-guarded match, restored in finally block
 				$match = false;
 				try {
-					$match = preg_match( (string) $param, (string) $value );
+					$match = preg_match( shedform_compile_pattern( (string) $param ), (string) $value );
 				} finally {
 					restore_error_handler();
 					ini_set( 'pcre.backtrack_limit', $prev_bt ); // phpcs:ignore WordPress.PHP.IniSet.Risky,Squiz.PHP.DiscouragedFunctions.Discouraged -- restoring previous value after ReDoS-guarded match

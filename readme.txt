@@ -4,7 +4,7 @@ Tags: contact form, form, japanese, email, spam protection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.13.5
+Stable tag: 1.15.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,31 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 6. NG phrase management
 
 == Changelog ==
+
+= 1.15.0 =
+* New: Retention period. Set a number of days per form (Form settings > Basic) and a number of days for the mail log (Shed Form > Settings). Older entries are deleted once a day, together with their fields, notes and stored attachments. The default is no limit, as before. A change takes effect after one hour, and the screen shows how many entries would be deleted.
+* New: "Do not put the submitted content in notifications" (per form). The admin notification mail, Google Chat and LINE then carry only the form name, time, serial number and a link to the admin screen. The mail log keeps no content either. The auto-reply to the sender is not affected.
+* New: When you delete a form that has submissions, you can also delete its submissions. The default is to keep them, as before.
+* New: Hooks for add-ons (for example encryption): shedform_store_field_value, shedform_read_field_value, shedform_mail_log_args, shedform_session_data_store, shedform_session_data_read, shedform_session_ttl, shedform_keyword_condition, shedform_setting_keys, shedform_submissions_purged.
+* Fix: The Turnstile "Position" setting now works. The widget can be placed right after the consent checkbox (all four layouts); before, the setting was saved but ignored and the widget always appeared before the submit button.
+* Fix: The data of the confirm screen is now removed at once when the send limit is reached (it used to stay for up to an hour).
+
+= 1.14.0 =
+* New: A per-form setting "Save sent mail in the mail log" (on by default). Turn it off to keep names, addresses and message text out of the mail log.
+* Fix: A mail resent from the mail log now keeps its original sender name and Reply-To, so replying goes to the person who filled in the form. The mail log stores them in two new columns (added automatically when you update). Logs made before this version have no stored values and are resent as before.
+
+= 1.13.7 =
+* Fix: Duplicating a form now copies its settings (messages, mail, spam, colours). Before, the copy started with the defaults.
+* Fix: A text, textarea or email field sent as an array (a crafted request) no longer causes a fatal error. Other input checks were made stricter: regular-expression presets, full-width / half-width, Japanese phone types, date type, repeated checkbox values.
+* Fix: Reserved or duplicate field keys are now refused when saving a field.
+* Fix: Text typed into a field that looks like a placeholder (for example {email}) is no longer expanded a second time in the mail. A "<" or ">" in the sender name no longer stops the mail.
+* Fix: A ZIP file renamed to .pdf is now inspected like a ZIP. A file attached to a field hidden by a condition is no longer accepted.
+* Fix: A form whose expiry message is empty is now closed when it is outside the period. Titles over 200 characters are shortened on create.
+* Fix: Admin: the "Delete all" confirmation now shows which forms are affected; the 7 error-message fields that were not saved now are; status "Blocked" can be chosen and is shown in CSV; CSV export no longer raises a PHP 8.4 notice; uninstall removes the transients.
+
+= 1.13.6 =
+* Fix: A required file field now stops the form when no file is attached. Before, the check was never reached, so a form with a required file field could be confirmed and sent with no attachment. The check follows the same rule as the other fields: the "required" setting of the field, or a "required" validation rule.
+* Fix: When a file field has several inputs and the first one is empty, a file chosen in a later input is no longer ignored.
 
 = 1.13.5 =
 * Change: The warning about validation rules that Shed Form does not implement now tells apart the rule email_format on a field of type email. The field type already checks the email format, so that rule is not needed and can simply be deleted. It is shown as a note, not as a warning that asks you to fix something, and a form that has only such rules is not listed.
@@ -494,6 +519,18 @@ When the administrator manually clicks the "Update from Cloud" button in the plu
 * Security: Replaced PHP sessions with WordPress transients and one-time tokens
 
 == Upgrade Notice ==
+
+= 1.15.0 =
+Adds an optional retention period (automatic deletion of old submissions and mail logs; off by default), a setting to keep the submitted content out of notifications, and hooks for add-ons.
+
+= 1.14.0 =
+Adds a per-form option to not keep sent mail in the mail log, and a resent mail now keeps the original sender and Reply-To. Two columns are added to the mail log table on update.
+
+= 1.13.7 =
+Fixes form duplication (settings were lost), a fatal error on crafted input, and several mail, attachment and admin problems. Recommended for all users.
+
+= 1.13.6 =
+Fixes required file fields: a form could be confirmed and sent with no attachment at all. A form with a required file field now asks for the file. Also fixes a file chosen in a later input being ignored when the first input was empty.
 
 = 1.13.4 =
 Fixes forms with a field type that could not be drawn (for example "url" from an imported form): they showed an empty row and could not be sent when the field was required. Such fields are now shown as text fields.

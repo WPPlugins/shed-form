@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.13.5
+ * Version:     1.15.0
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.13.5' );
+define( 'SHEDFORM_VERSION', '1.15.0' );
 // 拡張ポイント（アドオン用のフィルター・アクション）の版。アドオンは、これで、必要な拡張ポイントがあるかを判定する。
 define( 'SHEDFORM_EXTENSION_API', 3 );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
@@ -151,6 +151,8 @@ function shedform_create_tables(): void {
 		to_email varchar(200) NOT NULL,
 		cc_email text DEFAULT NULL,
 		bcc_email text DEFAULT NULL,
+		from_header varchar(500) DEFAULT NULL,
+		reply_to varchar(320) DEFAULT NULL,
 		subject varchar(500) NOT NULL,
 		body longtext NOT NULL,
 		status varchar(20) NOT NULL DEFAULT 'sent',
@@ -190,6 +192,11 @@ function shedform_create_tables(): void {
 
 // マイグレーション処理
 function shedform_run_migrations( string $from ): void {
+	// 1.14.0: メール履歴に、差出人（from_header）と返信先（reply_to）の列を足す（再送で、元の差出人・返信先を復元するため）。dbDelta が列を追加する。
+	if ( version_compare( $from, '1.14.0', '<' ) ) {
+		shedform_create_tables();
+	}
+
 	if ( version_compare( $from, '0.2.0', '<' ) ) {
 		global $wpdb;
 
@@ -376,6 +383,9 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/shedform-hooks.php';
 	require_once SHEDFORM_DIR . 'includes/shedform-request.php';
 	require_once SHEDFORM_DIR . 'includes/shedform-input-limit.php';
+	require_once SHEDFORM_DIR . 'includes/shedform-retention.php';
+	// 保持期間の定期処理（更新で入った版でも、登録されるようにする）
+	shedform_retention_schedule();
 	require_once SHEDFORM_DIR . 'includes/shedform-upload-guard.php';
 	// フォームを削除したときは、入力数の上限に達した記録も消す
 	add_action( 'shedform_form_deleted', 'shedform_forget_input_limit_hits' );
@@ -393,6 +403,12 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/shedform-preview.php';
 
 	add_shortcode( 'shedform_form', [ 'Shedform_Form', 'shortcode' ] );
+	// 確認画面などの出力が、WordPress の記号の自動整形（10x20 → 10×20、-- → —、... → … など）で、入力と違う表示にならないようにする。
+	add_filter( 'no_texturize_shortcodes', static function ( $shortcodes ) {
+		$shortcodes   = is_array( $shortcodes ) ? $shortcodes : array();
+		$shortcodes[] = 'shedform_form';
+		return $shortcodes;
+	} );
 
 	add_shortcode( 'shedform_demo_dl', function(): string {
 		shedform_enqueue_assets();
@@ -648,6 +664,33 @@ function shedform_clean_text( string $value, bool $multiline = false ): string {
 	// 1 行: 制御文字・改行・タブを空白にし、連続する空白を 1 つにして、前後の空白を除く。
 	$value = (string) preg_replace( '/[\x00-\x1F\x7F]/', ' ', $value );
 	return trim( (string) preg_replace( '/ {2,}/', ' ', $value ) );
+}
+
+/**
+ * フィールドのキーとして使えない名前か（Shed Form 自身が、送信の内部で使う名前）。
+ * 同名の欄があると、送信のステップ・フォームの ID・nonce・確認のトークン・ハニーポット・Turnstile の値を上書きして、フォームが壊れる。
+ * 一覧は docs/shed-form/shed-form-reserved-names.md の A 群。`shedform_subject` は、メール本文の {subject} 用の機能なので、使える。
+ *
+ * @param string $key sanitize_key 済みのキー。
+ * @return bool
+ */
+function shedform_is_reserved_field_key( string $key ): bool {
+	if ( in_array( $key, array( 'shedform_step', 'shedform_form_id', 'shedform_nonce', 'shedform_token', 'shedform_confirm_name', '_wp_http_referer', 'cf-turnstile-response' ), true ) ) {
+		return true;
+	}
+	return 0 === strpos( $key, '_shedform_' );
+}
+
+/**
+ * POST の値を、文字列として取り出す（wp_unslash 済み）。配列・オブジェクトなどが送られてきたときは、空文字にする
+ * （「キー[]=a」を text 欄に送られても、致命的エラーにしない。値が無いものとして扱い、必須ならエラーにする）。
+ *
+ * @param string $key POST のキー。
+ * @return string
+ */
+function shedform_posted_string( string $key ): string {
+	$value = wp_unslash( $_POST[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified upstream; the value is returned as a plain string and cleaned by the caller
+	return is_string( $value ) ? $value : '';
 }
 
 /**
@@ -948,13 +991,27 @@ function shedform_save_submission( int $form_id, array $fields, array $values, s
 		// select / radio / checkbox はラベルに変換して保存
 		$display = Shedform_Form::get_display_value( $field, $value );
 
+		/**
+		 * 項目の値を、データベースに保存する直前に、差し替える（暗号化などの拡張用）。
+		 * 読み出すときは、フィルター shedform_read_field_value で、元に戻す。
+		 *
+		 * @param string $display       保存する文字列（選択肢はラベルに変換済み）
+		 * @param array  $field         項目の定義（DB行）
+		 * @param int    $form_id       フォームID
+		 * @param int    $submission_id 送信履歴ID
+		 */
+		$stored = apply_filters( 'shedform_store_field_value', $display, $field, $form_id, $submission_id );
+		if ( ! is_string( $stored ) ) {
+			$stored = (string) $display; // 文字列以外が返ったときは、差し替えない
+		}
+
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$table_sub_fields,
 			array(
 				'submission_id' => $submission_id,
 				'field_key'     => $key,
 				'field_label'   => $label,
-				'field_value'   => $display,
+				'field_value'   => $stored,
 				'field_type'    => $type,
 			),
 			array( '%d', '%s', '%s', '%s', '%s' )
@@ -996,8 +1053,86 @@ function shedform_extract_header( array $headers, string $name ): array {
  * @param array $args ログデータ
  * @return int|false 挿入されたログID、失敗時はfalse
  */
+/**
+ * 送信履歴の項目の行（DB行）の値に、読み出し用のフィルターをかける（復号などの拡張用）。
+ * 送信内容を読む場所（詳細画面・CSV・再処理）は、すべて、この関数を通る。
+ *
+ * @param array[] $rows          submission_fields の行
+ * @param int     $submission_id 送信履歴ID（複数の送信の行が混ざるときは 0）
+ * @return array[]
+ */
+function shedform_prepare_field_rows( array $rows, int $submission_id = 0 ): array {
+	foreach ( $rows as $i => $row ) {
+		if ( ! is_array( $row ) || ! array_key_exists( 'field_value', $row ) ) {
+			continue;
+		}
+		$sid = $submission_id > 0 ? $submission_id : (int) ( $row['submission_id'] ?? 0 );
+		/**
+		 * 保存された項目の値を、読み出すときに、差し替える（復号など）。
+		 *
+		 * @param string|null $value         保存されている値
+		 * @param array       $row           項目の行（field_key・field_type・field_label ほか）
+		 * @param int         $submission_id 送信履歴ID
+		 */
+		$value = apply_filters( 'shedform_read_field_value', $row['field_value'], $row, $sid );
+		$rows[ $i ]['field_value'] = is_string( $value ) || null === $value ? $value : $row['field_value'];
+	}
+	return $rows;
+}
+
+/**
+ * 送信履歴の項目の行を取得する（読み出し用のフィルター済み）。
+ *
+ * @return array[]
+ */
+function shedform_get_submission_field_rows( int $submission_id ): array {
+	global $wpdb;
+	$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}shedform_submission_fields WHERE submission_id = %d ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is $wpdb->prefix plus a fixed name
+			$submission_id
+		),
+		ARRAY_A
+	);
+	return shedform_prepare_field_rows( (array) $rows, $submission_id );
+}
+
+/**
+ * 送信履歴のキーワード検索の条件を、拡張が差し替えられるようにする（暗号化した項目の検索用）。
+ *
+ * @param array  $cond    array( 'sql' => 条件の SQL（プレースホルダ付き）, 'params' => 値の配列 )
+ * @param string $keyword 検索語
+ * @param string $context 'list'（一覧）または 'csv'（CSV 出力）
+ * @return array 同じ形（不正な戻り値は、元の条件を使う）
+ */
+function shedform_filter_keyword_condition( array $cond, string $keyword, string $context ): array {
+	$new = apply_filters( 'shedform_keyword_condition', $cond, $keyword, $context );
+	if ( is_array( $new ) && isset( $new['sql'], $new['params'] ) && is_string( $new['sql'] ) && is_array( $new['params'] ) && substr_count( $new['sql'], '%s' ) + substr_count( $new['sql'], '%d' ) === count( $new['params'] ) ) {
+		return $new;
+	}
+	return $cond;
+}
+
 function shedform_log_mail( array $args ) {
 	global $wpdb;
+
+	/**
+	 * メール送信履歴に記録する内容を、記録の直前に、差し替える（暗号化・伏せ字用）。false を返すと、記録しない。
+	 *
+	 * @param array $args 記録する内容（form_id・submission_id・mail_type・to_email・subject・body ほか）
+	 */
+	$filtered = apply_filters( 'shedform_mail_log_args', $args );
+	if ( false === $filtered ) {
+		return false;
+	}
+	if ( is_array( $filtered ) ) {
+		$args = $filtered;
+	}
+
+	// フォームの設定「メール送信履歴に保存する」が OFF のときは、記録しない（個人情報を残さない）。form_id が渡されたときだけ判定する。
+	if ( ! empty( $args['form_id'] ) && '0' === (string) Shedform_Settings::get( (int) $args['form_id'], 'save_mail_log', '1' ) ) {
+		return false;
+	}
 
 	$table = $wpdb->prefix . 'shedform_mail_logs';
 
@@ -1009,13 +1144,15 @@ function shedform_log_mail( array $args ) {
 			'to_email'      => $args['to_email'] ?? '',
 			'cc_email'      => ! empty( $args['cc_email'] ) ? wp_json_encode( $args['cc_email'] ) : null,
 			'bcc_email'     => ! empty( $args['bcc_email'] ) ? wp_json_encode( $args['bcc_email'] ) : null,
+			'from_header'   => isset( $args['from_header'] ) && '' !== $args['from_header'] ? substr( (string) $args['from_header'], 0, 500 ) : null,
+			'reply_to'      => isset( $args['reply_to'] ) && '' !== $args['reply_to'] ? substr( (string) $args['reply_to'], 0, 320 ) : null,
 			'subject'       => $args['subject'] ?? '',
 			'body'          => $args['body'] ?? '',
 			'status'        => $args['status'] ?? 'sent',
 			'error_message' => $args['error_message'] ?? null,
 			'sent_at'       => wp_date( 'Y-m-d H:i:s' ),
 		),
-		array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+		array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 	);
 
 	return $result ? $wpdb->insert_id : false;
@@ -1806,6 +1943,10 @@ function shedform_send_gchat_notification( int $form_id, Shedform_Mailer $mailer
 	if ( empty( $body_template ) ) {
 		$body_template = shedform_get_default_gchat_body();
 	}
+	// 「入力内容を載せない」設定のとき、入力値を含まない定型の本文にする。
+	if ( '1' === (string) Shedform_Settings::get( $form_id, 'notify_no_content', '0' ) ) {
+		$body_template = shedform_get_no_content_chat_body();
+	}
 
 	// submission_id をメーラーにセット（{submission_url} 生成で使用）
 	if ( $submission_id > 0 ) {
@@ -1845,6 +1986,17 @@ function shedform_send_gchat_notification( int $form_id, Shedform_Mailer $mailer
 }
 
 /**
+ * 「入力内容を載せない」設定のときの、Google Chat・LINE 通知の本文（入力値を含まない）。
+ */
+function shedform_get_no_content_chat_body(): string {
+	return "🔔 {site_name} に新しい送信がありました（{form_name}）\n\n"
+		. "日時: {date}\n"
+		. "状態: {status}\n"
+		. "入力内容は、通知に含めていません。管理画面で確認してください。\n"
+		. "{submission_url}";
+}
+
+/**
  * LINE 通知のデフォルトメッセージテンプレートを返す
  */
 function shedform_get_default_line_body(): string {
@@ -1881,6 +2033,10 @@ function shedform_send_line_notification( int $form_id, Shedform_Mailer $mailer,
 	$body_template = Shedform_Settings::get( $form_id, 'line_body', '' );
 	if ( empty( $body_template ) ) {
 		$body_template = shedform_get_default_line_body();
+	}
+	// 「入力内容を載せない」設定のとき、入力値を含まない定型の本文にする。
+	if ( '1' === (string) Shedform_Settings::get( $form_id, 'notify_no_content', '0' ) ) {
+		$body_template = shedform_get_no_content_chat_body();
 	}
 
 	// submission_id をメーラーにセット（{submission_url} 生成で使用）
@@ -1991,6 +2147,32 @@ function shedform_format_rejected_files( array $items ): string {
 }
 
 /**
+ * ファイル欄に、ファイルが選ばれて送られてきたか。複数の入力のうち、どれか 1 つでも選ばれていれば true。
+ * （1 つ目が空で、2 つ目にだけファイルがある場合も、添付ありとする。）
+ *
+ * @param string $key フィールドのキー。
+ * @return bool
+ */
+function shedform_file_field_has_upload( string $key ): bool {
+	$files = $_FILES[ $key ] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified upstream; only the presence of a file name is checked
+	if ( ! is_array( $files ) || ! isset( $files['name'] ) ) {
+		return false;
+	}
+	$names  = (array) $files['name'];
+	$errors = isset( $files['error'] ) ? (array) $files['error'] : array();
+	foreach ( $names as $i => $name ) {
+		if ( ! is_string( $name ) || '' === $name ) {
+			continue;
+		}
+		if ( UPLOAD_ERR_NO_FILE === (int) ( $errors[ $i ] ?? UPLOAD_ERR_OK ) ) {
+			continue;
+		}
+		return true;
+	}
+	return false;
+}
+
+/**
  * 添付ファイルを検査して、安全な保存先へ移す。
  *
  * @param array                $fields   フィールド定義。
@@ -2018,7 +2200,7 @@ function shedform_handle_file_uploads( array $fields, array &$rejected = array()
 		if ( ! is_array( $files ) || ! isset( $files['name'], $files['tmp_name'] ) || ! is_array( $files['name'] ) || ! is_array( $files['tmp_name'] ) ) {
 			continue;
 		}
-		if ( empty( $files['name'][0] ) ) {
+		if ( ! shedform_file_field_has_upload( $key ) ) {
 			continue;
 		}
 
@@ -2094,7 +2276,7 @@ function shedform_handle_file_uploads( array $fields, array &$rejected = array()
 			}
 			$finfo     = finfo_open( FILEINFO_MIME_TYPE );
 			$real_mime = finfo_file( $finfo, $tmp_path );
-			finfo_close( $finfo );
+			// finfo は PHP 8.1 以降、自動で解放される（finfo_close() は PHP 8.5 で非推奨）。
 
 			// 実体MIMEが許可された拡張子のMIMEと一致するか検証
 			$allowed_mimes = array();
@@ -2110,7 +2292,8 @@ function shedform_handle_file_uploads( array $fields, array &$rejected = array()
 			}
 
 			// ZIP は中身を検査する（実行形式・不正なパス・ZIP 爆弾）
-			if ( 'zip' === $ext ) {
+			// 拡張子ではなく、中身が ZIP のものも検査する（x.pdf という名前の ZIP で、検査をすり抜けさせない）。
+			if ( 'zip' === $ext || in_array( $real_mime, array( 'application/zip', 'application/x-zip-compressed' ), true ) ) {
 				$zip_problem = shedform_inspect_zip( $tmp_path, null, $zip_allow_encrypted );
 				if ( 'encrypted_entry' === $zip_problem ) {
 					$fail( __( 'パスワード付きの ZIP は受け付けていません。', 'shed-form' ) );
@@ -2247,6 +2430,7 @@ function shedform_deactivate(): void {
 	delete_transient( 'shedform_turnstile_cache' );
 	wp_clear_scheduled_hook( 'shedform_cleanup_orphaned_files' );
 	wp_clear_scheduled_hook( 'shedform_fetch_phrases_cron' );
+	wp_clear_scheduled_hook( 'shedform_retention_cleanup' );
 }
 
 // 孤立ファイルの定期クリーンアップ（24時間以上経過したファイルを削除）

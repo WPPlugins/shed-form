@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Shed Form 1.13.5\n"
+"Project-Id-Version: Shed Form 1.15.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/shed-form\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-16T10:07:30+00:00\n"
+"POT-Creation-Date: 2026-11-18T08:57:07+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Domain: shed-form\n"
 
@@ -17,467 +17,492 @@ msgstr ""
 msgid "新しいフォーム"
 msgstr ""
 
-#: includes/class-shedform-admin.php:127
-#: includes/class-shedform-admin.php:128
+#: includes/class-shedform-admin.php:131
+#: includes/class-shedform-admin.php:132
 msgid "Shed Form"
 msgstr ""
 
-#: includes/class-shedform-admin.php:138
-#: includes/class-shedform-admin.php:139
-#: templates/admin/page-form-list.php:11
-#: templates/admin/page-settings.php:82
+#: includes/class-shedform-admin.php:142
+#: includes/class-shedform-admin.php:143
+#: templates/admin/page-form-list.php:12
+#: templates/admin/page-settings.php:94
 msgid "フォーム一覧"
 msgstr ""
 
-#: includes/class-shedform-admin.php:147
-#: includes/class-shedform-admin.php:148
+#: includes/class-shedform-admin.php:151
+#: includes/class-shedform-admin.php:152
 #: templates/admin/page-form-edit.php:892
-#: templates/admin/page-submissions.php:355
+#: templates/admin/page-submissions.php:361
 msgid "送信履歴"
 msgstr ""
 
-#: includes/class-shedform-admin.php:156
-#: includes/class-shedform-admin.php:157
+#: includes/class-shedform-admin.php:160
+#: includes/class-shedform-admin.php:161
+#: templates/admin/page-form-edit.php:921
 #: templates/admin/page-mail-logs.php:21
 #: templates/admin/page-mail-logs.php:168
 msgid "メール送信履歴"
 msgstr ""
 
-#: includes/class-shedform-admin.php:165
-#: includes/class-shedform-admin.php:166
+#: includes/class-shedform-admin.php:169
+#: includes/class-shedform-admin.php:170
 #: templates/admin/page-settings.php:11
 msgid "設定"
 msgstr ""
 
-#: includes/class-shedform-admin.php:201
+#: includes/class-shedform-admin.php:205
 msgid "このフィールドを削除しますか？"
 msgstr ""
 
-#: includes/class-shedform-admin.php:202
+#: includes/class-shedform-admin.php:206
 msgid "このフォームを削除しますか？"
 msgstr ""
 
-#: includes/class-shedform-admin.php:203
+#: includes/class-shedform-admin.php:207
 msgid "この行と含まれるフィールドを削除しますか？"
 msgstr ""
 
-#: includes/class-shedform-admin.php:204
+#: includes/class-shedform-admin.php:208
 msgid "フィールド数が列数を超えています。先にフィールドを移動または削除してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:205
+#: includes/class-shedform-admin.php:209
 msgid "保存しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:206
-#: includes/class-shedform-admin.php:220
+#: includes/class-shedform-admin.php:210
+#: includes/class-shedform-admin.php:224
 msgid "保存中..."
 msgstr ""
 
-#: includes/class-shedform-admin.php:207
+#: includes/class-shedform-admin.php:211
 msgid "✓ タイトルを保存しました"
 msgstr ""
 
-#: includes/class-shedform-admin.php:208
+#: includes/class-shedform-admin.php:212
 msgid "未保存の変更があります。「タイトルを保存」を押すと確定します。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:209
+#: includes/class-shedform-admin.php:213
 msgid "✗ タイトルを保存できませんでした"
 msgstr ""
 
-#: includes/class-shedform-admin.php:210
-#: includes/class-shedform-admin.php:618
+#: includes/class-shedform-admin.php:214
+#: includes/class-shedform-admin.php:640
 msgid "タイトルを入力してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:211
+#: includes/class-shedform-admin.php:215
 msgid "エラーが発生しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:212
+#: includes/class-shedform-admin.php:216
 msgid "このメールを再送信しますか？"
 msgstr ""
 
-#: includes/class-shedform-admin.php:213
+#: includes/class-shedform-admin.php:217
 msgid "確認中..."
 msgstr ""
 
-#: includes/class-shedform-admin.php:214
+#: includes/class-shedform-admin.php:218
 msgid "✅ AJAX 通信 OK"
 msgstr ""
 
-#: includes/class-shedform-admin.php:215
+#: includes/class-shedform-admin.php:219
 msgid "❌ タイムアウト（admin-ajax.php に到達できません）"
 msgstr ""
 
-#: includes/class-shedform-admin.php:216
+#: includes/class-shedform-admin.php:220
 msgid "❌ HTTP {status}（admin-ajax.php がブロックされています）"
 msgstr ""
 
-#: includes/class-shedform-admin.php:217
+#: includes/class-shedform-admin.php:221
 msgid "❌ 通信エラー（admin-ajax.php がブロックされている可能性があります）"
 msgstr ""
 
-#: includes/class-shedform-admin.php:218
-#: includes/class-shedform-admin.php:219
+#: includes/class-shedform-admin.php:222
+#: includes/class-shedform-admin.php:223
 msgid "送信中..."
 msgstr ""
 
-#: includes/class-shedform-admin.php:250
-#: includes/class-shedform-admin.php:350
-#: includes/class-shedform-admin.php:371
-#: includes/class-shedform-admin.php:388
-#: includes/class-shedform-admin.php:575
-#: includes/class-shedform-admin.php:591
-#: includes/class-shedform-admin.php:607
-#: includes/class-shedform-admin.php:639
-#: includes/class-shedform-admin.php:776
-#: includes/class-shedform-admin.php:869
-#: includes/class-shedform-admin.php:893
-#: includes/class-shedform-admin.php:909
-#: includes/class-shedform-admin.php:925
-#: includes/class-shedform-admin.php:943
-#: includes/class-shedform-admin.php:959
-#: includes/class-shedform-admin.php:972
-#: includes/class-shedform-admin.php:1018
-#: includes/class-shedform-admin.php:1062
-#: includes/class-shedform-admin.php:1079
-#: includes/class-shedform-admin.php:1415
-#: includes/class-shedform-admin.php:1436
-#: includes/class-shedform-admin.php:1504
-#: includes/class-shedform-admin.php:1560
-#: includes/class-shedform-admin.php:1589
-#: includes/class-shedform-admin.php:1630
-#: includes/class-shedform-admin.php:1687
-#: includes/class-shedform-admin.php:1715
-#: includes/class-shedform-admin.php:1728
-#: includes/class-shedform-admin.php:1809
-#: includes/class-shedform-admin.php:1880
+#: includes/class-shedform-admin.php:254
+#: includes/class-shedform-admin.php:354
+#: includes/class-shedform-admin.php:381
+#: includes/class-shedform-admin.php:398
+#: includes/class-shedform-admin.php:597
+#: includes/class-shedform-admin.php:613
+#: includes/class-shedform-admin.php:629
+#: includes/class-shedform-admin.php:661
+#: includes/class-shedform-admin.php:818
+#: includes/class-shedform-admin.php:911
+#: includes/class-shedform-admin.php:935
+#: includes/class-shedform-admin.php:951
+#: includes/class-shedform-admin.php:967
+#: includes/class-shedform-admin.php:985
+#: includes/class-shedform-admin.php:1001
+#: includes/class-shedform-admin.php:1014
+#: includes/class-shedform-admin.php:1061
+#: includes/class-shedform-admin.php:1105
+#: includes/class-shedform-admin.php:1122
+#: includes/class-shedform-admin.php:1470
+#: includes/class-shedform-admin.php:1491
+#: includes/class-shedform-admin.php:1579
+#: includes/class-shedform-admin.php:1633
+#: includes/class-shedform-admin.php:1662
+#: includes/class-shedform-admin.php:1703
+#: includes/class-shedform-admin.php:1760
+#: includes/class-shedform-admin.php:1788
+#: includes/class-shedform-admin.php:1801
+#: includes/class-shedform-admin.php:1882
+#: includes/class-shedform-admin.php:1953
 #: includes/shedform-input-limit.php:278
-#: shed-form.php:2313
+#: includes/shedform-retention.php:249
+#: shed-form.php:2497
 msgid "権限がありません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:279
-#: includes/class-shedform-admin.php:613
+#: includes/class-shedform-admin.php:283
+#: includes/class-shedform-admin.php:635
 #: includes/shedform-input-limit.php:283
 msgid "フォームが見つかりません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:289
-#: templates/admin/page-form-edit.php:952
-#: templates/admin/page-form-edit.php:967
+#: includes/class-shedform-admin.php:293
+#: templates/admin/page-form-edit.php:982
+#: templates/admin/page-form-edit.php:997
 msgid "テキスト"
 msgstr ""
 
-#: includes/class-shedform-admin.php:290
+#: includes/class-shedform-admin.php:294
 msgid "テキストエリア"
 msgstr ""
 
-#: includes/class-shedform-admin.php:291
+#: includes/class-shedform-admin.php:295
 msgid "メールアドレス"
 msgstr ""
 
-#: includes/class-shedform-admin.php:292
+#: includes/class-shedform-admin.php:296
 msgid "電話番号"
 msgstr ""
 
-#: includes/class-shedform-admin.php:293
+#: includes/class-shedform-admin.php:297
 msgid "数値"
 msgstr ""
 
-#: includes/class-shedform-admin.php:294
-#: templates/admin/page-form-edit.php:1076
+#: includes/class-shedform-admin.php:298
+#: templates/admin/page-form-edit.php:1106
 msgid "セレクトボックス"
 msgstr ""
 
-#: includes/class-shedform-admin.php:295
+#: includes/class-shedform-admin.php:299
 msgid "ラジオボタン"
 msgstr ""
 
-#: includes/class-shedform-admin.php:296
+#: includes/class-shedform-admin.php:300
 msgid "チェックボックス"
 msgstr ""
 
-#: includes/class-shedform-admin.php:297
+#: includes/class-shedform-admin.php:301
 msgid "同意チェックボックス"
 msgstr ""
 
-#: includes/class-shedform-admin.php:298
+#: includes/class-shedform-admin.php:302
 msgid "日付"
 msgstr ""
 
-#: includes/class-shedform-admin.php:299
+#: includes/class-shedform-admin.php:303
 msgid "ファイル添付"
 msgstr ""
 
-#: includes/class-shedform-admin.php:300
+#: includes/class-shedform-admin.php:304
 msgid "隠し項目"
 msgstr ""
 
-#: includes/class-shedform-admin.php:360
+#: includes/class-shedform-admin.php:370
 msgid "設定を保存しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:409
-msgid "options の JSON が不正です。"
+#: includes/class-shedform-admin.php:417
+msgid "このフィールドキーは、Shed Form が内部で使う名前のため、使えません。別のキーにしてください。"
 msgstr ""
 
 #: includes/class-shedform-admin.php:421
+msgid "このフィールドキーは、このフォームですでに使われています。別のキーにしてください。"
+msgstr ""
+
+#: includes/class-shedform-admin.php:431
+msgid "options の JSON が不正です。"
+msgstr ""
+
+#: includes/class-shedform-admin.php:443
 msgid "validation の JSON が不正です。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:432
+#: includes/class-shedform-admin.php:454
 msgid "validation に不正なキーが含まれています。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:447
+#: includes/class-shedform-admin.php:469
 msgid "正規表現パターンが不正です。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:466
+#: includes/class-shedform-admin.php:488
 msgid "extras の JSON が不正です。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:472
+#: includes/class-shedform-admin.php:494
 msgid "extras に不正なキーが含まれています。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:560
+#: includes/class-shedform-admin.php:582
 msgid "フィールドの作成に失敗しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:621
+#: includes/class-shedform-admin.php:643
 msgid "タイトルは200文字以内で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:626
+#: includes/class-shedform-admin.php:648
 msgid "タイトルを保存できませんでした。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:722
+#: includes/class-shedform-admin.php:764
 msgid "正規表現パターンが不正です: "
 msgstr ""
 
-#: includes/class-shedform-admin.php:879
+#: includes/class-shedform-admin.php:921
 msgid "行の作成に失敗しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:982
+#: includes/class-shedform-admin.php:1024
 msgid "無効なステータスです。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:995
+#: includes/class-shedform-admin.php:1037
 msgid "更新に失敗しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:999
-#: includes/class-shedform-admin.php:1155
+#: includes/class-shedform-admin.php:1041
+#: includes/class-shedform-admin.php:1207
 #: templates/admin/page-submissions.php:13
-#: templates/admin/page-submissions.php:384
+#: templates/admin/page-submissions.php:400
 msgid "未読"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1000
-#: includes/class-shedform-admin.php:1156
+#: includes/class-shedform-admin.php:1042
+#: includes/class-shedform-admin.php:1208
 #: templates/admin/page-submissions.php:14
-#: templates/admin/page-submissions.php:385
+#: templates/admin/page-submissions.php:401
 msgid "既読"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1001
-#: includes/class-shedform-admin.php:1157
+#: includes/class-shedform-admin.php:1043
+#: includes/class-shedform-admin.php:1209
 #: templates/admin/page-submissions.php:15
-#: templates/admin/page-submissions.php:386
+#: templates/admin/page-submissions.php:402
 msgid "対応済み"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1002
-#: includes/class-shedform-admin.php:1158
-#: templates/admin/page-submissions.php:387
+#: includes/class-shedform-admin.php:1044
+#: includes/class-shedform-admin.php:1210
+#: templates/admin/page-submissions.php:403
 msgid "保留"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1027
+#: includes/class-shedform-admin.php:1045
+#: includes/class-shedform-admin.php:1211
+#: templates/admin/page-submissions.php:17
+#: templates/admin/page-submissions.php:404
+msgid "ブロック"
+msgstr ""
+
+#: includes/class-shedform-admin.php:1070
 msgid "メモを入力してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1044
+#: includes/class-shedform-admin.php:1087
 msgid "保存に失敗しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1085
-#: includes/class-shedform-form.php:138
-#: includes/class-shedform-form.php:287
-#: includes/class-shedform-form.php:453
+#: includes/class-shedform-admin.php:1128
+#: includes/class-shedform-form.php:146
+#: includes/class-shedform-form.php:297
+#: includes/class-shedform-form.php:465
 msgid "セキュリティエラー"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1207
-#: includes/class-shedform-form.php:772
-#: templates/admin/page-submissions.php:183
+#: includes/class-shedform-admin.php:1262
+#: includes/class-shedform-form.php:785
+#: templates/admin/page-submissions.php:180
 msgid "同意する"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1263
+#: includes/class-shedform-admin.php:1318
 msgid "Shed Form: このサーバーは Nginx のため、アップロードフォルダへの .htaccess によるアクセス制限が有効になりません。Nginx の設定で wp-content/uploads/shed-form/ への直接アクセスを拒否してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1449
+#: includes/class-shedform-admin.php:1504
 #: templates/admin/page-mail-logs.php:22
 msgid "ログが見つかりません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1491
+#: includes/class-shedform-admin.php:1566
 msgid "再送信しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1493
+#: includes/class-shedform-admin.php:1568
 msgid "再送信に失敗しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1518
+#: includes/class-shedform-admin.php:1593
 #: templates/admin/page-submissions.php:41
 msgid "送信データが見つかりません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1550
+#: includes/class-shedform-admin.php:1623
 msgid "正常として処理しました。メールを送信しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1567
-#: includes/class-shedform-admin.php:1594
+#: includes/class-shedform-admin.php:1640
+#: includes/class-shedform-admin.php:1667
 msgid "パラメータが不正です。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1579
+#: includes/class-shedform-admin.php:1652
 msgid "%s をブロックリストに追加しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1620
+#: includes/class-shedform-admin.php:1693
 msgid "送信データを削除しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1654
+#: includes/class-shedform-admin.php:1727
 msgid "削除対象のデータがありません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1677
+#: includes/class-shedform-admin.php:1750
 msgid "%d 件の送信データを削除しました。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1694
+#: includes/class-shedform-admin.php:1767
 msgid "テキストを入力してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1740
-#: includes/class-shedform-admin.php:1752
+#: includes/class-shedform-admin.php:1813
+#: includes/class-shedform-admin.php:1825
 msgid "ファイルが見つかりません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1749
+#: includes/class-shedform-admin.php:1822
 msgid "不正なファイルパスです。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1781
+#: includes/class-shedform-admin.php:1854
 msgid "フレーズの取得に失敗しました。ネットワーク接続を確認してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1816
+#: includes/class-shedform-admin.php:1889
 msgid "Webhook URL が入力されていません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1831
-#: includes/class-shedform-admin.php:1905
+#: includes/class-shedform-admin.php:1904
+#: includes/class-shedform-admin.php:1978
 msgid "テストフォーム"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1832
-#: includes/class-shedform-admin.php:1906
-#: shed-form.php:1819
-#: shed-form.php:1895
+#: includes/class-shedform-admin.php:1905
+#: includes/class-shedform-admin.php:1979
+#: shed-form.php:1960
+#: shed-form.php:2051
 msgid "通常"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1834
-#: includes/class-shedform-admin.php:1908
+#: includes/class-shedform-admin.php:1907
+#: includes/class-shedform-admin.php:1981
 msgid "お名前: テスト 太郎"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1834
-#: includes/class-shedform-admin.php:1908
+#: includes/class-shedform-admin.php:1907
+#: includes/class-shedform-admin.php:1981
 msgid "メールアドレス: test@example.com"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1845
-#: includes/class-shedform-admin.php:1919
+#: includes/class-shedform-admin.php:1918
+#: includes/class-shedform-admin.php:1992
 msgid "[テスト送信] "
 msgstr ""
 
-#: includes/class-shedform-admin.php:1861
-#: includes/class-shedform-admin.php:1943
+#: includes/class-shedform-admin.php:1934
+#: includes/class-shedform-admin.php:2016
 msgid "テスト通知を送信しました。"
 msgstr ""
 
 #. translators: %d: HTTP response code
-#: includes/class-shedform-admin.php:1865
+#: includes/class-shedform-admin.php:1938
 msgid "送信に失敗しました（HTTP %d）。Webhook URL を確認してください。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1888
+#: includes/class-shedform-admin.php:1961
 msgid "チャンネルアクセストークンが入力されていません。"
 msgstr ""
 
-#: includes/class-shedform-admin.php:1891
+#: includes/class-shedform-admin.php:1964
 msgid "送信先ユーザーIDが入力されていません。"
 msgstr ""
 
 #. translators: 1: HTTP response code, 2: error detail
-#: includes/class-shedform-admin.php:1951
+#: includes/class-shedform-admin.php:2024
 msgid "送信に失敗しました（HTTP %1$d）。%2$s"
 msgstr ""
 
-#: includes/class-shedform-form-manager.php:179
+#: includes/class-shedform-form-manager.php:182
 msgid "(コピー)"
 msgstr ""
 
-#: includes/class-shedform-form.php:147
+#: includes/class-shedform-form.php:123
+msgid "受付開始前です。"
+msgstr ""
+
+#: includes/class-shedform-form.php:132
+msgid "受付は終了しました。"
+msgstr ""
+
+#: includes/class-shedform-form.php:155
 msgid "入力項目が多すぎて、サーバーの設定の上限を超えたため、送信できませんでした。お手数ですが、このサイトの管理者にご連絡ください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:159
+#: includes/class-shedform-form.php:167
 msgid "アクセスが制限されています。"
 msgstr ""
 
-#: includes/class-shedform-form.php:166
-#: includes/class-shedform-form.php:292
+#: includes/class-shedform-form.php:174
+#: includes/class-shedform-form.php:304
 msgid "送信回数の上限に達しました。しばらくしてから再度お試しください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:186
+#: includes/class-shedform-form.php:194
 msgid "ただいま、このフォームを送信できません。お手数ですが、サイトの管理者にお問い合わせください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:201
-#: includes/class-shedform-form.php:210
+#: includes/class-shedform-form.php:209
+#: includes/class-shedform-form.php:218
 msgid "セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:255
+#: includes/class-shedform-form.php:265
 msgid "ファイルが拒否されました。ファイルの形式またはサイズを確認してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:304
-#: includes/class-shedform-form.php:314
+#: includes/class-shedform-form.php:316
+#: includes/class-shedform-form.php:326
 msgid "セッションが切れました。お手数ですが再度入力してください。"
 msgstr ""
 
-#: includes/class-shedform-form.php:397
+#: includes/class-shedform-form.php:409
 msgid "お問い合わせありがとうございます。"
 msgstr ""
 
-#: includes/class-shedform-form.php:398
+#: includes/class-shedform-form.php:410
 msgid "内容を確認のうえ、担当者よりご連絡いたします。"
 msgstr ""
 
@@ -549,126 +574,126 @@ msgstr ""
 msgid "Turnstileエラー"
 msgstr ""
 
-#: includes/class-shedform-validator.php:474
+#: includes/class-shedform-validator.php:512
 msgid "{label}を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:475
+#: includes/class-shedform-validator.php:513
 msgid "正しいメールアドレスを入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:476
+#: includes/class-shedform-validator.php:514
 msgid "{min}文字以上で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:477
+#: includes/class-shedform-validator.php:515
 msgid "{max}文字以内で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:478
-#: includes/class-shedform-validator.php:479
+#: includes/class-shedform-validator.php:516
+#: includes/class-shedform-validator.php:517
 msgid "{label}の入力形式が正しくありません。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:480
+#: includes/class-shedform-validator.php:518
 msgid "{min}以上の値を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:481
+#: includes/class-shedform-validator.php:519
 msgid "{max}以下の値を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:482
-#: includes/class-shedform-validator.php:507
+#: includes/class-shedform-validator.php:520
+#: includes/class-shedform-validator.php:545
 msgid "正しい電話番号を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:483
-#: includes/class-shedform-validator.php:490
+#: includes/class-shedform-validator.php:521
+#: includes/class-shedform-validator.php:528
 msgid "正しい日付を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:484
+#: includes/class-shedform-validator.php:522
 msgid "メールアドレスが一致しません。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:485
+#: includes/class-shedform-validator.php:523
 msgid "携帯キャリアのメールアドレスはご利用いただけません。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:486
+#: includes/class-shedform-validator.php:524
 msgid "{min}個以上選択してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:487
+#: includes/class-shedform-validator.php:525
 msgid "{max}個以下で選択してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:488
+#: includes/class-shedform-validator.php:526
 msgid "数値を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:489
+#: includes/class-shedform-validator.php:527
 msgid "選択肢から選んでください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:493
+#: includes/class-shedform-validator.php:531
 msgid "全角カタカナで入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:494
+#: includes/class-shedform-validator.php:532
 msgid "半角カタカナで入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:495
+#: includes/class-shedform-validator.php:533
 msgid "カタカナ（全角・半角）で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:496
+#: includes/class-shedform-validator.php:534
 msgid "ひらがなで入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:497
+#: includes/class-shedform-validator.php:535
 msgid "ひらがな・全角カタカナで入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:498
+#: includes/class-shedform-validator.php:536
 msgid "全角で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:499
+#: includes/class-shedform-validator.php:537
 msgid "半角で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:500
+#: includes/class-shedform-validator.php:538
 msgid "半角英字で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:501
+#: includes/class-shedform-validator.php:539
 msgid "半角数字で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:502
+#: includes/class-shedform-validator.php:540
 msgid "半角英数字で入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:503
+#: includes/class-shedform-validator.php:541
 msgid "正しい郵便番号を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:504
+#: includes/class-shedform-validator.php:542
 msgid "正しいURLを入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:508
+#: includes/class-shedform-validator.php:546
 msgid "正しい携帯電話番号を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:509
+#: includes/class-shedform-validator.php:547
 msgid "正しい固定電話番号を入力してください。"
 msgstr ""
 
-#: includes/class-shedform-validator.php:510
+#: includes/class-shedform-validator.php:548
 msgid "正しいフリーダイヤル番号を入力してください。"
 msgstr ""
 
@@ -744,7 +769,7 @@ msgid "記録を消す"
 msgstr ""
 
 #: includes/shedform-template-helpers.php:271
-#: templates/admin/page-form-edit.php:1539
+#: templates/admin/page-form-edit.php:1569
 msgid "選択してください"
 msgstr ""
 
@@ -753,12 +778,12 @@ msgid "上記をすべてお読みいただいた後、同意してください�
 msgstr ""
 
 #: includes/shedform-template-helpers.php:356
-#: shed-form.php:441
+#: shed-form.php:457
 msgid "ファイルを選択"
 msgstr ""
 
 #: includes/shedform-template-helpers.php:359
-#: shed-form.php:442
+#: shed-form.php:458
 msgid "このファイルを削除"
 msgstr ""
 
@@ -775,180 +800,175 @@ msgstr ""
 msgid "同意済み"
 msgstr ""
 
-#: shed-form.php:439
+#: shed-form.php:455
 msgid "住所が見つかりませんでした。"
 msgstr ""
 
-#: shed-form.php:440
+#: shed-form.php:456
 msgid "このフォームの受付は終了しました。"
 msgstr ""
 
-#: shed-form.php:566
-#: templates/admin/page-settings.php:36
+#: shed-form.php:582
+#: templates/admin/page-settings.php:48
 msgid "Powered by WP Shed"
 msgstr ""
 
-#: shed-form.php:708
+#: shed-form.php:751
 msgid "このフォームは Turnstile を有効にしていますが、「Shed Turnstile」プラグインが有効化されていないため、Turnstile による保護は動いていません。"
 msgstr ""
 
-#: shed-form.php:709
+#: shed-form.php:752
 msgid "このフォームは Turnstile を有効にしていますが、Site Key / Secret Key が設定されていないため、Turnstile による保護は動いていません。"
 msgstr ""
 
-#: shed-form.php:712
-#: shed-form.php:774
-#: templates/admin/page-form-edit.php:1155
+#: shed-form.php:755
+#: shed-form.php:817
+#: templates/admin/page-form-edit.php:1185
 msgid "Shed Turnstile 設定"
 msgstr ""
 
-#: shed-form.php:772
+#: shed-form.php:815
 msgid "Shed Form: Turnstile が動いていません。"
 msgstr ""
 
-#: shed-form.php:773
+#: shed-form.php:816
 msgid "Turnstile を有効にしているフォームがありますが、Shed Turnstile の Site Key / Secret Key が未設定（または、プラグインが無効）です。"
 msgstr ""
 
-#: shed-form.php:777
+#: shed-form.php:820
 msgid "送信を止めています"
 msgstr ""
 
-#: shed-form.php:778
+#: shed-form.php:821
 msgid "検証なしで送信を受け付けています（防御がありません）"
 msgstr ""
 
-#: shed-form.php:1516
+#: shed-form.php:1653
 msgid "日本語が含まれていません"
 msgstr ""
 
-#: shed-form.php:1544
+#: shed-form.php:1681
 msgid "ブロックフレーズ検出: %s"
 msgstr ""
 
-#: shed-form.php:1553
+#: shed-form.php:1690
 msgid "URLが%d個含まれています"
 msgstr ""
 
-#: shed-form.php:1576
+#: shed-form.php:1713
 msgid "同一IPから1時間以内に%d件の送信があります"
 msgstr ""
 
-#: shed-form.php:1646
+#: shed-form.php:1783
 msgid "ブロック済みドメイン: %s"
 msgstr ""
 
-#: shed-form.php:1698
+#: shed-form.php:1835
 msgid "ブロック済み企業名: %s"
 msgstr ""
 
-#: shed-form.php:1738
+#: shed-form.php:1875
 msgid "(不明)"
 msgstr ""
 
-#: shed-form.php:1757
+#: shed-form.php:1894
 msgid "[Shed Form] スパム疑いの送信があります（%s）"
 msgstr ""
 
 #. translators: 1: form title, 2: spam score, 3: list of reasons, 4: admin URL
-#: shed-form.php:1759
-msgid "フォーム: %1$s
-スパムスコア: %2$d
-判定理由: %3$s
-
-管理画面で確認してください。
-%4$s"
+#: shed-form.php:1896
+msgid "フォーム: %1$s\nスパムスコア: %2$d\n判定理由: %3$s\n\n管理画面で確認してください。\n%4$s"
 msgstr ""
 
-#: shed-form.php:1819
-#: shed-form.php:1895
+#: shed-form.php:1960
+#: shed-form.php:2051
 msgid "スパム（保留）"
 msgstr ""
 
 #. translators: 1: file name, 2: reason
-#: shed-form.php:1984
+#: shed-form.php:2140
 msgid "「%1$s」は受け付けられません。%2$s"
 msgstr ""
 
-#: shed-form.php:2040
+#: shed-form.php:2222
 msgid "添付できるファイルは %d 個までです。"
 msgstr ""
 
-#: shed-form.php:2048
-#: shed-form.php:2079
+#: shed-form.php:2230
+#: shed-form.php:2261
 msgid "ファイルが大きすぎます（上限 %dMB）。"
 msgstr ""
 
-#: shed-form.php:2050
-#: shed-form.php:2073
+#: shed-form.php:2232
+#: shed-form.php:2255
 msgid "アップロードに失敗しました。もう一度お試しください。"
 msgstr ""
 
-#: shed-form.php:2059
+#: shed-form.php:2241
 msgid "この形式のファイルは添付できません（添付できる形式: %s）。"
 msgstr ""
 
-#: shed-form.php:2066
+#: shed-form.php:2248
 msgid "安全のため、このファイル名または形式は受け付けられません。"
 msgstr ""
 
-#: shed-form.php:2086
+#: shed-form.php:2268
 msgid "この形式のファイルは添付できません。"
 msgstr ""
 
-#: shed-form.php:2092
+#: shed-form.php:2274
 msgid "このサーバーでは、ファイルの中身を確認できないため、添付できません。"
 msgstr ""
 
-#: shed-form.php:2108
+#: shed-form.php:2290
 msgid "ファイルの中身が、拡張子（名前の末尾）と一致しません。"
 msgstr ""
 
-#: shed-form.php:2116
+#: shed-form.php:2299
 msgid "パスワード付きの ZIP は受け付けていません。"
 msgstr ""
 
-#: shed-form.php:2120
+#: shed-form.php:2303
 msgid "ZIP の中に、受け付けられないファイルまたは形式が含まれています。"
 msgstr ""
 
-#: shed-form.php:2158
+#: shed-form.php:2341
 msgid "ファイルの種類を確認できませんでした（中身と拡張子が一致していない可能性があります）。"
 msgstr ""
 
-#: shed-form.php:2160
+#: shed-form.php:2343
 msgid "ファイルを保存できませんでした。もう一度お試しください。"
 msgstr ""
 
-#: shed-form.php:2286
+#: shed-form.php:2470
 msgid "Shed Form はフォーム送信時に以下のデータを収集し、WordPress データベースに保存します。"
 msgstr ""
 
-#: shed-form.php:2288
+#: shed-form.php:2472
 msgid "送信者の入力データ（名前・メールアドレス・その他フォームフィールドの値）"
 msgstr ""
 
-#: shed-form.php:2289
+#: shed-form.php:2473
 #: templates/admin/page-mail-logs.php:44
 #: templates/admin/page-mail-logs.php:210
-#: templates/admin/page-submissions.php:108
-#: templates/admin/page-submissions.php:460
+#: templates/admin/page-submissions.php:105
+#: templates/admin/page-submissions.php:476
 msgid "送信日時"
 msgstr ""
 
-#: shed-form.php:2290
+#: shed-form.php:2474
 msgid "IPアドレス（スパム判定・レート制限に使用）"
 msgstr ""
 
-#: shed-form.php:2292
+#: shed-form.php:2476
 msgid "プラグインをアンインストールするとすべての送信データが削除されます。"
 msgstr ""
 
-#: shed-form.php:2309
+#: shed-form.php:2493
 msgid "不正なリクエストです。"
 msgstr ""
 
-#: shed-form.php:2325
+#: shed-form.php:2509
 msgid "フォームプレビュー"
 msgstr ""
 
@@ -963,7 +983,7 @@ msgstr ""
 
 #: templates/admin/page-form-edit.php:62
 #: templates/admin/page-form-edit.php:789
-#: templates/admin/page-form-list.php:31
+#: templates/admin/page-form-list.php:32
 msgid "フォームタイトル"
 msgstr ""
 
@@ -973,8 +993,8 @@ msgstr ""
 
 #: templates/admin/page-form-edit.php:65
 #: templates/admin/page-form-edit.php:460
-#: templates/admin/page-form-edit.php:1426
-#: templates/admin/page-form-list.php:35
+#: templates/admin/page-form-edit.php:1456
+#: templates/admin/page-form-list.php:36
 msgid "キャンセル"
 msgstr ""
 
@@ -1073,9 +1093,9 @@ msgstr ""
 
 #: templates/admin/page-form-edit.php:208
 #: templates/admin/page-form-edit.php:235
-#: templates/admin/page-form-list.php:78
-#: templates/admin/page-submissions.php:82
-#: templates/admin/page-submissions.php:509
+#: templates/admin/page-form-list.php:80
+#: templates/admin/page-submissions.php:79
+#: templates/admin/page-submissions.php:525
 msgid "削除"
 msgstr ""
 
@@ -1085,7 +1105,7 @@ msgid "必須"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:232
-#: templates/admin/page-form-list.php:66
+#: templates/admin/page-form-list.php:67
 msgid "編集"
 msgstr ""
 
@@ -1235,12 +1255,12 @@ msgstr ""
 
 #: templates/admin/page-form-edit.php:378
 #: templates/admin/page-form-edit.php:391
-#: templates/admin/page-form-edit.php:1166
-#: templates/admin/page-form-edit.php:1231
-#: templates/admin/page-form-edit.php:1258
-#: templates/admin/page-form-edit.php:1420
-#: templates/admin/page-form-edit.php:1478
-#: templates/admin/page-form-edit.php:1531
+#: templates/admin/page-form-edit.php:1196
+#: templates/admin/page-form-edit.php:1261
+#: templates/admin/page-form-edit.php:1288
+#: templates/admin/page-form-edit.php:1450
+#: templates/admin/page-form-edit.php:1508
+#: templates/admin/page-form-edit.php:1561
 msgid "有効にする"
 msgstr ""
 
@@ -1346,12 +1366,12 @@ msgstr ""
 #: templates/admin/page-form-edit.php:601
 #: templates/admin/page-form-edit.php:763
 #: templates/admin/page-form-edit.php:774
-#: templates/admin/page-form-edit.php:1118
-#: templates/admin/page-form-edit.php:1131
-#: templates/admin/page-form-edit.php:1427
-#: templates/admin/page-form-edit.php:1582
-#: templates/admin/page-form-edit.php:1596
-#: templates/admin/page-form-edit.php:1614
+#: templates/admin/page-form-edit.php:1148
+#: templates/admin/page-form-edit.php:1161
+#: templates/admin/page-form-edit.php:1457
+#: templates/admin/page-form-edit.php:1612
+#: templates/admin/page-form-edit.php:1626
+#: templates/admin/page-form-edit.php:1644
 msgid "保存"
 msgstr ""
 
@@ -1631,688 +1651,721 @@ msgid "送信内容をデータベースに保存する"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:902
-msgid "添付ファイルの保存"
+msgid "通知に入力内容を載せない"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:907
+msgid "管理者への通知（メール・Google Chat・LINE）に、入力内容を含めない"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:909
+msgid "件名と本文は、定型の通知（フォーム名・日時・受付番号・管理画面へのリンク）になります。入力内容は、管理画面の送信履歴で確認します。メール送信履歴にも、入力内容は残りません。入力した人への自動返信は、この設定の対象外です。"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:913
+msgid "送信履歴の保持期間"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:915
+#: templates/admin/page-settings.php:38
+msgid "日"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:916
+msgid "0（または空）は、無期限（既定）。日数を指定すると、それより古い送信履歴を、項目・メモ・添付ファイルと一緒に、1 日 1 回の定期処理で自動削除します。削除したデータは、元に戻せません。"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:926
+msgid "送信したメール（宛先・件名・本文）を、メール送信履歴に保存する"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:928
+msgid "チェックを外すと、このフォームのメールは、メール送信履歴に残りません（個人情報を残したくない場合）。残さないと、失敗したメールの再送もできません。"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:932
+msgid "添付ファイルの保存"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:937
 msgid "サーバーにファイルを保存する"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:910
+#: templates/admin/page-form-edit.php:940
 msgid "チェックなし（推奨）: 送信完了後にファイルを削除します。メールに添付して送信します。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:911
+#: templates/admin/page-form-edit.php:941
 msgid "チェックあり: <code>wp-content/uploads/shed-form/</code> に保存し、管理画面からダウンロードできます。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:920
+#: templates/admin/page-form-edit.php:950
 msgid "ボタン名称"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:925
+#: templates/admin/page-form-edit.php:955
 msgid "確認ボタン"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:929
-#: templates/admin/page-form-edit.php:1078
+#: templates/admin/page-form-edit.php:959
+#: templates/admin/page-form-edit.php:1108
 msgid "送信ボタン"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:933
-#: templates/admin/page-form-edit.php:1079
+#: templates/admin/page-form-edit.php:963
+#: templates/admin/page-form-edit.php:1109
 msgid "戻るボタン"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:943
+#: templates/admin/page-form-edit.php:973
 msgid "必須・任意バッジ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:948
+#: templates/admin/page-form-edit.php:978
 msgid "必須バッジスタイル"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:951
-#: templates/admin/page-form-edit.php:966
+#: templates/admin/page-form-edit.php:981
+#: templates/admin/page-form-edit.php:996
 msgid "バッジ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:953
+#: templates/admin/page-form-edit.php:983
 msgid "アスタリスク（*）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:954
-#: templates/admin/page-form-edit.php:968
+#: templates/admin/page-form-edit.php:984
+#: templates/admin/page-form-edit.php:998
 msgid "なし"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:959
+#: templates/admin/page-form-edit.php:989
 msgid "必須バッジテキスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:963
+#: templates/admin/page-form-edit.php:993
 msgid "任意バッジスタイル"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:973
+#: templates/admin/page-form-edit.php:1003
 msgid "任意バッジテキスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:983
-#: templates/admin/page-submissions.php:99
-#: templates/admin/page-submissions.php:458
+#: templates/admin/page-form-edit.php:1013
+#: templates/admin/page-submissions.php:96
+#: templates/admin/page-submissions.php:474
 msgid "受付番号"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:988
+#: templates/admin/page-form-edit.php:1018
 msgid "受付番号を有効化"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:992
+#: templates/admin/page-form-edit.php:1022
 msgid "受付番号を使用する"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:997
+#: templates/admin/page-form-edit.php:1027
 msgid "プレフィックス"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1001
+#: templates/admin/page-form-edit.php:1031
 msgid "桁数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1005
+#: templates/admin/page-form-edit.php:1035
 msgid "次の受付番号"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1010
+#: templates/admin/page-form-edit.php:1040
 msgid "次回送信時に採番される番号（1以上）。変更すると以降の番号が変わります。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1017
+#: templates/admin/page-form-edit.php:1047
 msgid "カラー設定"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1018
+#: templates/admin/page-form-edit.php:1048
 msgid "空欄の場合はデフォルトの配色が適用されます。リセットボタンでデフォルトに戻せます。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1050
+#: templates/admin/page-form-edit.php:1080
 #: templates/admin/page-mail-logs.php:188
 msgid "リセット"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1058
-#: templates/admin/page-form-edit.php:1061
+#: templates/admin/page-form-edit.php:1088
+#: templates/admin/page-form-edit.php:1091
 msgid "カスタム CSS"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1066
+#: templates/admin/page-form-edit.php:1096
 msgid "このフォームにのみ適用される CSS を入力してください。通常の CSS セレクタ形式で記述できます。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1069
+#: templates/admin/page-form-edit.php:1099
 msgid "利用可能なセレクタ・CSS 変数を見る"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1072
+#: templates/admin/page-form-edit.php:1102
 msgid "主なセレクタ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1074
+#: templates/admin/page-form-edit.php:1104
 msgid "フォーム全体のラッパー"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1075
+#: templates/admin/page-form-edit.php:1105
 msgid "テキスト・テキストエリア入力欄"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1077
+#: templates/admin/page-form-edit.php:1107
 msgid "すべてのボタン共通"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1080
+#: templates/admin/page-form-edit.php:1110
 msgid "各フィールド行"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1081
+#: templates/admin/page-form-edit.php:1111
 msgid "DL 型ラベル"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1082
+#: templates/admin/page-form-edit.php:1112
 msgid "DL 型フィールド欄"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1083
+#: templates/admin/page-form-edit.php:1113
 msgid "テーブル型ラベルセル"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1084
+#: templates/admin/page-form-edit.php:1114
 msgid "テーブル型フィールドセル"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1085
+#: templates/admin/page-form-edit.php:1115
 msgid "必須バッジ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1086
+#: templates/admin/page-form-edit.php:1116
 msgid "任意バッジ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1087
+#: templates/admin/page-form-edit.php:1117
 msgid "バリデーションエラー文"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1090
+#: templates/admin/page-form-edit.php:1120
 msgid "CSS 変数（カラー設定の値を上書き可）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1092
+#: templates/admin/page-form-edit.php:1122
 msgid "ラベル背景色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1093
+#: templates/admin/page-form-edit.php:1123
 msgid "ラベル文字色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1094
+#: templates/admin/page-form-edit.php:1124
 msgid "枠線・区切り線色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1095
+#: templates/admin/page-form-edit.php:1125
 msgid "必須バッジ背景色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1096
+#: templates/admin/page-form-edit.php:1126
 msgid "必須バッジ文字色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1097
+#: templates/admin/page-form-edit.php:1127
 msgid "任意バッジ背景色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1098
+#: templates/admin/page-form-edit.php:1128
 msgid "任意バッジ文字色"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1101
+#: templates/admin/page-form-edit.php:1131
 msgid "記述例"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1138
+#: templates/admin/page-form-edit.php:1168
 msgid "Turnstile 設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1142
+#: templates/admin/page-form-edit.php:1172
 msgid "Cloudflare Turnstile（スパム対策）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1147
-#: templates/admin/page-settings.php:72
+#: templates/admin/page-form-edit.php:1177
+#: templates/admin/page-settings.php:84
 msgid "Turnstile を利用するには「Shed Turnstile」プラグインを有効化してください。"
 msgstr ""
 
 #. translators: %s: settings page link
-#: templates/admin/page-form-edit.php:1153
+#: templates/admin/page-form-edit.php:1183
 msgid "Turnstile を利用するには、先に %s でサイトキーとシークレットキーを設定してください。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1162
+#: templates/admin/page-form-edit.php:1192
 msgid "Turnstile"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1168
+#: templates/admin/page-form-edit.php:1198
 msgid "フォーム送信時に Cloudflare Turnstile による BOT 判定を行います。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1172
+#: templates/admin/page-form-edit.php:1202
 msgid "キーが未設定のときは、送信を受け付けない（推奨）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1175
+#: templates/admin/page-form-edit.php:1205
 msgid "オフにすると、Shed Turnstile のキーが未設定・誤りのとき、Turnstile の検証なしで送信を受け付けます（防御がないまま公開されます）。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1179
+#: templates/admin/page-form-edit.php:1209
 msgid "表示位置"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1183
+#: templates/admin/page-form-edit.php:1213
 msgid "送信ボタン直前"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1187
+#: templates/admin/page-form-edit.php:1217
 msgid "同意チェックボックスの後"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1192
+#: templates/admin/page-form-edit.php:1222
 msgid "テーマ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1195
+#: templates/admin/page-form-edit.php:1225
 msgid "自動"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1196
+#: templates/admin/page-form-edit.php:1226
 msgid "ライト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1197
+#: templates/admin/page-form-edit.php:1227
 msgid "ダーク"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1202
+#: templates/admin/page-form-edit.php:1232
 msgid "サイズ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1205
+#: templates/admin/page-form-edit.php:1235
 msgid "標準"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1206
+#: templates/admin/page-form-edit.php:1236
 msgid "コンパクト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1217
+#: templates/admin/page-form-edit.php:1247
 msgid "セキュリティ設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1221
+#: templates/admin/page-form-edit.php:1251
 msgid "セキュリティ設定"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1224
-#: templates/admin/page-form-edit.php:1227
+#: templates/admin/page-form-edit.php:1254
+#: templates/admin/page-form-edit.php:1257
 msgid "レート制限"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1236
+#: templates/admin/page-form-edit.php:1266
 msgid "最大送信回数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1239
+#: templates/admin/page-form-edit.php:1269
 msgid "指定期間内に許可する最大送信回数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1243
+#: templates/admin/page-form-edit.php:1273
 msgid "制限期間（秒）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1246
+#: templates/admin/page-form-edit.php:1276
 msgid "例: 3600 = 1時間"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1251
+#: templates/admin/page-form-edit.php:1281
 msgid "スパム判定スコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1254
-#: templates/admin/page-submissions.php:133
+#: templates/admin/page-form-edit.php:1284
+#: templates/admin/page-submissions.php:130
 msgid "スパム判定"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1260
+#: templates/admin/page-form-edit.php:1290
 msgid "無効にするとスパムスコアの計算をスキップして全件メール送信します。メールアドレス登録フォームなど日本語入力のないフォームに適しています。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1264
+#: templates/admin/page-form-edit.php:1294
 msgid "保留スコア閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1267
+#: templates/admin/page-form-edit.php:1297
 msgid "このスコア以上で送信を保留（メール送信をスキップ）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1271
+#: templates/admin/page-form-edit.php:1301
 msgid "ブロックスコア閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1274
+#: templates/admin/page-form-edit.php:1304
 msgid "このスコア以上で送信をブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1278
+#: templates/admin/page-form-edit.php:1308
 msgid "日本語なし"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1281
+#: templates/admin/page-form-edit.php:1311
 msgid "日本語が含まれない場合に加算するスコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1285
-#: templates/admin/page-form-edit.php:1325
+#: templates/admin/page-form-edit.php:1315
+#: templates/admin/page-form-edit.php:1355
 msgid "ブロックフレーズ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1287
+#: templates/admin/page-form-edit.php:1317
 msgid "※ フレーズごとに個別スコアが設定されています（下のブロックフレーズ設定を参照）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1291
+#: templates/admin/page-form-edit.php:1321
 msgid "URL多数"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1294
+#: templates/admin/page-form-edit.php:1324
 msgid "URLが3個以上含まれる場合に加算するスコア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1298
+#: templates/admin/page-form-edit.php:1328
 msgid "同一IPの繰り返し"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1301
+#: templates/admin/page-form-edit.php:1331
 msgid "同一IPから1時間以内に規定回数以上の送信がある場合に加算するスコア（レートリミットが有効な場合は最大送信回数を基準にします）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1307
+#: templates/admin/page-form-edit.php:1337
 msgid "判定の仕組み"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1308
+#: templates/admin/page-form-edit.php:1338
 msgid "各項目のスコアを合計し、閾値と比較してアクションを決定します。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1311
+#: templates/admin/page-form-edit.php:1341
 msgid "スコア合計 ≥ ブロック閾値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1312
-msgid "送信をブロック。送信者には完了画面を表示するが、データは保存されません。"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1315
-msgid "スコア合計 ≥ 保留閾値"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1316
-msgid "送信を保留。データは保存され、管理者にスパム疑い通知メールが届きます。送信者への自動返信は送られません。"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1319
-msgid "それ以外"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1320
-msgid "通常の送信として処理します。"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1344
-#: templates/admin/page-form-edit.php:1400
-msgid "フレーズ"
+#: templates/admin/page-form-edit.php:1342
+msgid "送信をブロック。送信者には完了画面を表示するが、メールは送らず、送信履歴に「ブロック」として記録されます。"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:1345
-msgid "タイプ"
+msgid "スコア合計 ≥ 保留閾値"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:1346
-#: templates/admin/page-form-edit.php:1404
-msgid "セクション"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1347
-#: templates/admin/page-form-edit.php:1415
-#: templates/admin/page-submissions.php:461
-msgid "スコア"
-msgstr ""
-
-#: templates/admin/page-form-edit.php:1348
-#: templates/admin/page-form-edit.php:1419
-#: templates/admin/page-form-list.php:109
-msgid "有効"
+msgid "送信を保留。データは保存され、管理者にスパム疑い通知メールが届きます。送信者への自動返信は送られません。"
 msgstr ""
 
 #: templates/admin/page-form-edit.php:1349
+msgid "それ以外"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1350
+msgid "通常の送信として処理します。"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1374
+#: templates/admin/page-form-edit.php:1430
+msgid "フレーズ"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1375
+msgid "タイプ"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1376
+#: templates/admin/page-form-edit.php:1434
+msgid "セクション"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1377
+#: templates/admin/page-form-edit.php:1445
+#: templates/admin/page-submissions.php:477
+msgid "スコア"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1378
+#: templates/admin/page-form-edit.php:1449
+#: templates/admin/page-form-list.php:111
+msgid "有効"
+msgstr ""
+
+#: templates/admin/page-form-edit.php:1379
 #: templates/admin/page-mail-logs.php:215
-#: templates/admin/page-submissions.php:463
+#: templates/admin/page-submissions.php:479
 msgid "操作"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1356
+#: templates/admin/page-form-edit.php:1386
 msgid "＋ フレーズを追加"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1357
+#: templates/admin/page-form-edit.php:1387
 msgid "全クリア"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1358
+#: templates/admin/page-form-edit.php:1388
 msgid "デフォルトに戻す"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1359
+#: templates/admin/page-form-edit.php:1389
 msgid "☁ クラウドから取得"
 msgstr ""
 
 #. translators: 1: date, 2: version
-#: templates/admin/page-form-edit.php:1367
+#: templates/admin/page-form-edit.php:1397
 msgid "最終取得: %1$s　バージョン: %2$s"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1373
+#: templates/admin/page-form-edit.php:1403
 msgid "クラウドからの取得: 未実施"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1382
+#: templates/admin/page-form-edit.php:1412
 msgid "NGフレーズ追加"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1388
+#: templates/admin/page-form-edit.php:1418
 msgid "マッチ方式"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1390
+#: templates/admin/page-form-edit.php:1420
 msgid "部分一致（含む）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1391
+#: templates/admin/page-form-edit.php:1421
 msgid "正規表現（上級者向け）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1394
-#: templates/admin/page-form-edit.php:1395
+#: templates/admin/page-form-edit.php:1424
+#: templates/admin/page-form-edit.php:1425
 msgid "例:"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1407
+#: templates/admin/page-form-edit.php:1437
 msgid "① 挨拶文"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1408
+#: templates/admin/page-form-edit.php:1438
 msgid "② 本文"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1409
+#: templates/admin/page-form-edit.php:1439
 msgid "③ 締めの言葉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1410
+#: templates/admin/page-form-edit.php:1440
 msgid "共通（どこでも）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1432
+#: templates/admin/page-form-edit.php:1462
 msgid "IPブロックリスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1435
+#: templates/admin/page-form-edit.php:1465
 msgid "ブロックするIPアドレス"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1438
+#: templates/admin/page-form-edit.php:1468
 msgid "カンマ区切りでIPアドレスを指定してください。例: 192.168.1.1, 10.0.0.1"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1443
+#: templates/admin/page-form-edit.php:1473
 msgid "NGフレーズ検証ツール"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1444
+#: templates/admin/page-form-edit.php:1474
 msgid "テキストを入力してスパム判定をシミュレーションできます。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1449
+#: templates/admin/page-form-edit.php:1479
 msgid "ここに検証したいテキストを入力してください..."
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1453
+#: templates/admin/page-form-edit.php:1483
 msgid "判定する"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1464
+#: templates/admin/page-form-edit.php:1494
 msgid "ドメインブロック設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1468
-#: templates/admin/page-form-edit.php:1474
+#: templates/admin/page-form-edit.php:1498
+#: templates/admin/page-form-edit.php:1504
 msgid "ドメインブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1471
+#: templates/admin/page-form-edit.php:1501
 msgid "メールアドレスのドメインがリストに含まれる場合、スコアを加算またはブロックします。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1483
-#: templates/admin/page-form-edit.php:1550
+#: templates/admin/page-form-edit.php:1513
+#: templates/admin/page-form-edit.php:1580
 msgid "アクション"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1486
-#: templates/admin/page-form-edit.php:1553
+#: templates/admin/page-form-edit.php:1516
+#: templates/admin/page-form-edit.php:1583
 msgid "即時ブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1487
-#: templates/admin/page-form-edit.php:1554
+#: templates/admin/page-form-edit.php:1517
+#: templates/admin/page-form-edit.php:1584
 msgid "スコア加算"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1492
-#: templates/admin/page-form-edit.php:1559
+#: templates/admin/page-form-edit.php:1522
+#: templates/admin/page-form-edit.php:1589
 msgid "スコア加算値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1495
-#: templates/admin/page-form-edit.php:1562
+#: templates/admin/page-form-edit.php:1525
+#: templates/admin/page-form-edit.php:1592
 msgid "アクションが「スコア加算」の場合に加算される値"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1499
+#: templates/admin/page-form-edit.php:1529
 msgid "ブロックドメインリスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1507
+#: templates/admin/page-form-edit.php:1537
 msgid "1行に1ドメインを入力してください。例: example.com"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1517
+#: templates/admin/page-form-edit.php:1547
 msgid "企業名ブロック設定を開閉"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1521
-#: templates/admin/page-form-edit.php:1527
+#: templates/admin/page-form-edit.php:1551
+#: templates/admin/page-form-edit.php:1557
 msgid "企業名ブロック"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1524
+#: templates/admin/page-form-edit.php:1554
 msgid "指定フィールドの値がリストに含まれる場合、スコアを加算またはブロックします。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1536
+#: templates/admin/page-form-edit.php:1566
 msgid "対象フィールド"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1546
+#: templates/admin/page-form-edit.php:1576
 msgid "企業名が入力されるフィールドを選択してください。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1566
+#: templates/admin/page-form-edit.php:1596
 msgid "ブロック企業名リスト"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1573
+#: templates/admin/page-form-edit.php:1603
 msgid "迷惑株式会社"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1574
+#: templates/admin/page-form-edit.php:1604
 msgid "1行に1企業名（部分一致）を入力してください。"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1600
+#: templates/admin/page-form-edit.php:1630
 msgid "利用可能な変数：{label}（項目名）、{min}（最小値）、{max}（最大値）"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1643
+#: templates/admin/page-form-edit.php:1673
 msgid "プレビュー"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1645
+#: templates/admin/page-form-edit.php:1675
 msgid "別タブで開く"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1652
+#: templates/admin/page-form-edit.php:1682
 msgid "デスクトップ"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1653
+#: templates/admin/page-form-edit.php:1683
 msgid "タブレット"
 msgstr ""
 
-#: templates/admin/page-form-edit.php:1654
+#: templates/admin/page-form-edit.php:1684
 msgid "スマホ"
 msgstr ""
 
-#: templates/admin/page-form-list.php:13
+#: templates/admin/page-form-list.php:14
 msgid "新規作成"
 msgstr ""
 
-#: templates/admin/page-form-list.php:19
+#: templates/admin/page-form-list.php:20
 msgid "サンプル登録"
 msgstr ""
 
-#: templates/admin/page-form-list.php:34
+#: templates/admin/page-form-list.php:35
 msgid "作成"
 msgstr ""
 
-#: templates/admin/page-form-list.php:43
+#: templates/admin/page-form-list.php:44
 msgid "タイトル"
 msgstr ""
 
-#: templates/admin/page-form-list.php:44
+#: templates/admin/page-form-list.php:45
 msgid "ショートコード"
 msgstr ""
 
-#: templates/admin/page-form-list.php:45
+#: templates/admin/page-form-list.php:46
 #: templates/admin/page-mail-logs.php:52
 #: templates/admin/page-mail-logs.php:214
-#: templates/admin/page-submissions.php:116
-#: templates/admin/page-submissions.php:462
+#: templates/admin/page-submissions.php:113
+#: templates/admin/page-submissions.php:478
 msgid "ステータス"
 msgstr ""
 
-#: templates/admin/page-form-list.php:46
+#: templates/admin/page-form-list.php:47
 msgid "更新日"
 msgstr ""
 
-#: templates/admin/page-form-list.php:52
+#: templates/admin/page-form-list.php:53
 msgid "フォームがありません。"
 msgstr ""
 
-#: templates/admin/page-form-list.php:71
+#: templates/admin/page-form-list.php:72
 msgid "複製"
 msgstr ""
 
-#: templates/admin/page-form-list.php:94
+#: templates/admin/page-form-list.php:96
 msgid "無効"
 msgstr ""
 
-#: templates/admin/page-form-list.php:97
+#: templates/admin/page-form-list.php:99
 msgid "受付前"
 msgstr ""
 
-#: templates/admin/page-form-list.php:100
+#: templates/admin/page-form-list.php:102
 msgid "受付終了"
 msgstr ""
 
-#: templates/admin/page-form-list.php:103
+#: templates/admin/page-form-list.php:105
 msgid "受付中"
 msgstr ""
 
@@ -2321,7 +2374,7 @@ msgid "メール送信詳細"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:32
-#: templates/admin/page-submissions.php:81
+#: templates/admin/page-submissions.php:78
 msgid "一覧に戻る"
 msgstr ""
 
@@ -2331,8 +2384,8 @@ msgid "再送信"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:40
-#: templates/admin/page-submissions.php:94
-#: templates/admin/page-submissions.php:457
+#: templates/admin/page-submissions.php:91
+#: templates/admin/page-submissions.php:473
 msgid "ID"
 msgstr ""
 
@@ -2381,17 +2434,17 @@ msgid "すべてのステータス"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:183
-#: templates/admin/page-submissions.php:425
+#: templates/admin/page-submissions.php:441
 msgid "開始日"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:185
-#: templates/admin/page-submissions.php:427
+#: templates/admin/page-submissions.php:443
 msgid "終了日"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:186
-#: templates/admin/page-submissions.php:429
+#: templates/admin/page-submissions.php:445
 msgid "絞り込み"
 msgstr ""
 
@@ -2404,7 +2457,7 @@ msgid "メール送信履歴をすべて削除しますか？この操作は元�
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:202
-#: templates/admin/page-submissions.php:362
+#: templates/admin/page-submissions.php:378
 msgid "全件削除"
 msgstr ""
 
@@ -2421,7 +2474,7 @@ msgid "failed"
 msgstr ""
 
 #: templates/admin/page-mail-logs.php:244
-#: templates/admin/page-submissions.php:508
+#: templates/admin/page-submissions.php:524
 msgid "詳細"
 msgstr ""
 
@@ -2434,116 +2487,128 @@ msgid "デフォルト差出人メール"
 msgstr ""
 
 #: templates/admin/page-settings.php:33
+msgid "メール送信履歴の保持期間"
+msgstr ""
+
+#: templates/admin/page-settings.php:36
+msgid "保持期間"
+msgstr ""
+
+#: templates/admin/page-settings.php:39
+msgid "0（または空）は、無期限（既定）。日数を指定すると、それより古いメール送信履歴を、1 日 1 回の定期処理で自動削除します。削除したデータは、元に戻せません。"
+msgstr ""
+
+#: templates/admin/page-settings.php:45
 msgid "クレジット表示"
 msgstr ""
 
-#: templates/admin/page-settings.php:40
+#: templates/admin/page-settings.php:52
 msgid "フォーム下部に「Powered by WP Shed」を表示する"
 msgstr ""
 
-#: templates/admin/page-settings.php:42
+#: templates/admin/page-settings.php:54
 msgid "デフォルトは非表示です。表示したい場合はチェックしてください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:47
+#: templates/admin/page-settings.php:59
 msgid "Cloudflare Turnstile"
 msgstr ""
 
-#: templates/admin/page-settings.php:53
+#: templates/admin/page-settings.php:65
 msgid "Shed Turnstile が有効です。Turnstile キーは設定済みです。"
 msgstr ""
 
-#: templates/admin/page-settings.php:55
+#: templates/admin/page-settings.php:67
 msgid "Turnstile 設定を変更する"
 msgstr ""
 
-#: templates/admin/page-settings.php:62
+#: templates/admin/page-settings.php:74
 msgid "Shed Turnstile が有効ですが、キーが未設定です。"
 msgstr ""
 
-#: templates/admin/page-settings.php:64
+#: templates/admin/page-settings.php:76
 msgid "Turnstile 設定を行う"
 msgstr ""
 
 #. translators: %s: form list link
-#: templates/admin/page-settings.php:80
+#: templates/admin/page-settings.php:92
 msgid "各フォームの Turnstile ON/OFF は %s の「基本設定」タブで切り替えできます。"
 msgstr ""
 
-#: templates/admin/page-settings.php:92
-#: templates/admin/page-settings.php:100
+#: templates/admin/page-settings.php:104
+#: templates/admin/page-settings.php:112
 msgid "AJAX 接続テスト"
 msgstr ""
 
-#: templates/admin/page-settings.php:95
+#: templates/admin/page-settings.php:107
 msgid "フォーム送信・確認画面遷移が動作しない場合に、WordPress の AJAX 通信（admin-ajax.php）が正常に到達できるかを確認するためのツールです。"
 msgstr ""
 
-#: templates/admin/page-settings.php:108
+#: templates/admin/page-settings.php:120
 msgid "結果"
 msgstr ""
 
-#: templates/admin/page-settings.php:109
+#: templates/admin/page-settings.php:121
 msgid "意味"
 msgstr ""
 
-#: templates/admin/page-settings.php:110
+#: templates/admin/page-settings.php:122
 msgid "確認箇所"
 msgstr ""
 
-#: templates/admin/page-settings.php:116
+#: templates/admin/page-settings.php:128
 msgid "正常に通信できています。"
 msgstr ""
 
-#: templates/admin/page-settings.php:117
+#: templates/admin/page-settings.php:129
 msgid "対応不要。"
 msgstr ""
 
-#: templates/admin/page-settings.php:121
+#: templates/admin/page-settings.php:133
 msgid "8 秒以内に admin-ajax.php から応答がありませんでした。サーバーへのリクエストは届いているが処理に時間がかかりすぎている状態です。"
 msgstr ""
 
-#: templates/admin/page-settings.php:124
+#: templates/admin/page-settings.php:136
 msgid "WAF（Web アプリケーションファイアウォール）が admin-ajax.php へのアクセスを遅延・制限していないか確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:125
+#: templates/admin/page-settings.php:137
 msgid "セキュリティプラグイン（Wordfence・SiteGuard など）が AJAX リクエストをブロックしていないか確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:126
+#: templates/admin/page-settings.php:138
 msgid "サーバーの PHP 処理時間制限（max_execution_time）が極端に短く設定されていないか確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:132
+#: templates/admin/page-settings.php:144
 msgid "admin-ajax.php へのリクエストがサーバーまたはセキュリティ設定によって拒否されています。"
 msgstr ""
 
-#: templates/admin/page-settings.php:135
+#: templates/admin/page-settings.php:147
 msgid "403 の場合: .htaccess またはサーバーの WAF・IP 制限が admin-ajax.php へのアクセスをブロックしています。ホスティング会社のセキュリティ設定を確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:136
+#: templates/admin/page-settings.php:148
 msgid "404 の場合: WordPress のパーマリンク設定をリセット（設定 → パーマリンク → 変更を保存）してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:137
+#: templates/admin/page-settings.php:149
 msgid "503 の場合: サーバーが高負荷またはメンテナンス中です。時間をおいて再試行してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:143
+#: templates/admin/page-settings.php:155
 msgid "ブラウザから admin-ajax.php に対してリクエスト自体が送れなかった状態です。"
 msgstr ""
 
-#: templates/admin/page-settings.php:146
+#: templates/admin/page-settings.php:158
 msgid "ブラウザの拡張機能（広告ブロッカーなど）が AJAX 通信を妨害していないか確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:147
+#: templates/admin/page-settings.php:159
 msgid "HTTPS サイトで HTTP の admin-ajax.php を呼び出している場合（混在コンテンツエラー）、WordPress の「サイトアドレス」設定が https:// になっているか確認してください。"
 msgstr ""
 
-#: templates/admin/page-settings.php:148
+#: templates/admin/page-settings.php:160
 msgid "ブラウザのコンソール（F12 → コンソールタブ）にエラーメッセージが表示されている場合は、その内容をもとに調査してください。"
 msgstr ""
 
@@ -2551,113 +2616,112 @@ msgstr ""
 msgid "保留（スパム疑い）"
 msgstr ""
 
-#: templates/admin/page-submissions.php:17
-#: templates/admin/page-submissions.php:388
-msgid "ブロック"
-msgstr ""
-
 #: templates/admin/page-submissions.php:62
-#: templates/admin/page-submissions.php:480
+#: templates/admin/page-submissions.php:496
 msgid "(削除済み)"
 msgstr ""
 
-#: templates/admin/page-submissions.php:80
+#: templates/admin/page-submissions.php:77
 msgid "送信詳細"
 msgstr ""
 
-#: templates/admin/page-submissions.php:90
+#: templates/admin/page-submissions.php:87
 msgid "基本情報"
 msgstr ""
 
-#: templates/admin/page-submissions.php:104
+#: templates/admin/page-submissions.php:101
 msgid "フォーム"
 msgstr ""
 
-#: templates/admin/page-submissions.php:112
+#: templates/admin/page-submissions.php:109
 msgid "IPアドレス"
 msgstr ""
 
-#: templates/admin/page-submissions.php:137
+#: templates/admin/page-submissions.php:134
 msgid "スパムスコア"
 msgstr ""
 
-#: templates/admin/page-submissions.php:144
+#: templates/admin/page-submissions.php:141
 msgid "判定理由"
 msgstr ""
 
-#: templates/admin/page-submissions.php:157
+#: templates/admin/page-submissions.php:154
 msgid "正常として処理（メール送信・未読に変更）"
 msgstr ""
 
-#: templates/admin/page-submissions.php:159
+#: templates/admin/page-submissions.php:156
 msgid "このIPをブロック"
 msgstr ""
 
-#: templates/admin/page-submissions.php:170
+#: templates/admin/page-submissions.php:167
 msgid "送信内容"
 msgstr ""
 
-#: templates/admin/page-submissions.php:175
+#: templates/admin/page-submissions.php:172
 msgid "項目名"
 msgstr ""
 
-#: templates/admin/page-submissions.php:176
+#: templates/admin/page-submissions.php:173
 msgid "値"
 msgstr ""
 
-#: templates/admin/page-submissions.php:206
+#: templates/admin/page-submissions.php:203
 msgid "添付ファイル"
 msgstr ""
 
-#: templates/admin/page-submissions.php:230
+#: templates/admin/page-submissions.php:227
 msgid "対応メモ"
 msgstr ""
 
-#: templates/admin/page-submissions.php:236
+#: templates/admin/page-submissions.php:233
 msgid "不明"
 msgstr ""
 
-#: templates/admin/page-submissions.php:246
+#: templates/admin/page-submissions.php:243
 msgid "メモはありません。"
 msgstr ""
 
-#: templates/admin/page-submissions.php:251
+#: templates/admin/page-submissions.php:248
 msgid "メモを入力..."
 msgstr ""
 
-#: templates/admin/page-submissions.php:252
+#: templates/admin/page-submissions.php:249
 msgid "メモを追加"
 msgstr ""
 
-#: templates/admin/page-submissions.php:356
+#: templates/admin/page-submissions.php:362
 msgid "CSV出力"
 msgstr ""
 
-#: templates/admin/page-submissions.php:383
+#: templates/admin/page-submissions.php:369
+msgid "すべてのフォーム"
+msgstr ""
+
+#: templates/admin/page-submissions.php:399
 msgid "すべて"
 msgstr ""
 
-#: templates/admin/page-submissions.php:410
+#: templates/admin/page-submissions.php:426
 msgid "全てのフォーム"
 msgstr ""
 
-#: templates/admin/page-submissions.php:417
+#: templates/admin/page-submissions.php:433
 msgid "全てのステータス"
 msgstr ""
 
-#: templates/admin/page-submissions.php:423
+#: templates/admin/page-submissions.php:439
 msgid "キーワード"
 msgstr ""
 
-#: templates/admin/page-submissions.php:433
+#: templates/admin/page-submissions.php:449
 msgid "%s 件"
 msgstr ""
 
-#: templates/admin/page-submissions.php:459
+#: templates/admin/page-submissions.php:475
 msgid "フォーム名"
 msgstr ""
 
-#: templates/admin/page-submissions.php:469
+#: templates/admin/page-submissions.php:485
 msgid "送信データがありません。"
 msgstr ""
 
@@ -2677,7 +2741,7 @@ msgstr ""
 msgid "Please leave this field empty"
 msgstr ""
 
-#: templates/form-input.php:422
+#: templates/form-input.php:446
 msgid "確認画面へ"
 msgstr ""
 

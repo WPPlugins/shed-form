@@ -30,7 +30,15 @@ if ( ! class_exists( 'Shedform_Session' ) ) {
 		 * @param array  $data  サニタイズ済みフォームデータ
 		 */
 		public static function set( string $token, array $data ): void {
-			set_transient( self::PREFIX . $token, $data, self::TTL );
+			// 確認画面の途中データの保持時間（秒）。既定は 1 時間。フィルターで、60 秒〜1 日の範囲で変えられる。
+			$ttl = (int) apply_filters( 'shedform_session_ttl', self::TTL );
+			$ttl = max( 60, min( DAY_IN_SECONDS, $ttl ) );
+			// 保存する形の差し替え（暗号化など）。戻り値が配列か文字列のときだけ、使う。
+			$stored = apply_filters( 'shedform_session_data_store', $data, $token );
+			if ( ! is_array( $stored ) && ! is_string( $stored ) ) {
+				$stored = $data;
+			}
+			set_transient( self::PREFIX . $token, $stored, $ttl );
 		}
 
 		/**
@@ -42,6 +50,8 @@ if ( ! class_exists( 'Shedform_Session' ) ) {
 		public static function get( string $token ): array {
 			if ( empty( $token ) ) return [];
 			$data = get_transient( self::PREFIX . $token );
+			// 読み出した形の差し替え（復号など）。
+			$data = apply_filters( 'shedform_session_data_read', $data, $token );
 			return is_array( $data ) ? $data : [];
 		}
 

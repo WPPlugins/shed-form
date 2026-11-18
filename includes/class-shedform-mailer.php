@@ -107,6 +107,12 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				: $default_body;
 			$body = $this->replace_variables( $body_template );
 
+			// 「入力内容を載せない」設定のとき、件名・本文を、入力値を含まない定型の通知にする（内容は、管理画面の送信履歴で確認する）。
+			if ( '1' === (string) ( $settings['notify_no_content'] ?? '0' ) ) {
+				$subject = str_replace( array( "\r", "\n" ), ' ', $this->replace_variables( '[{site_name}] 新しい送信がありました' ) . '（' . shedform_get_form_title( $this->form_id ) . '）' );
+				$body    = $this->replace_variables( "{site_name} に新しい送信がありました。\n\n" ) . $this->no_content_body_lines();
+			}
+
 			$headers = array(
 				'Content-Type: text/plain; charset=UTF-8',
 				'From: ' . $this->get_from_header(),
@@ -157,11 +163,14 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 
 			// メール送信ログを記録
 			shedform_log_mail( array(
+				'form_id'       => $this->form_id,
 				'submission_id' => $this->submission_id,
 				'mail_type'     => 'admin_notification',
 				'to_email'      => $to,
 				'cc_email'      => shedform_extract_header( $headers, 'Cc' ),
 				'bcc_email'     => shedform_extract_header( $headers, 'Bcc' ),
+				'from_header'   => ( shedform_extract_header( $headers, 'From' )[0] ?? '' ),
+				'reply_to'      => ( shedform_extract_header( $headers, 'Reply-To' )[0] ?? '' ),
 				'subject'       => $subject,
 				'body'          => $body,
 				'status'        => $result ? 'sent' : 'failed',
@@ -260,11 +269,14 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 
 			// メール送信ログを記録
 			shedform_log_mail( array(
+				'form_id'       => $this->form_id,
 				'submission_id' => $this->submission_id,
 				'mail_type'     => 'auto_reply',
 				'to_email'      => $to,
 				'cc_email'      => shedform_extract_header( $headers, 'Cc' ),
 				'bcc_email'     => shedform_extract_header( $headers, 'Bcc' ),
+				'from_header'   => ( shedform_extract_header( $headers, 'From' )[0] ?? '' ),
+				'reply_to'      => ( shedform_extract_header( $headers, 'Reply-To' )[0] ?? '' ),
 				'subject'       => $subject,
 				'body'          => $body,
 				'status'        => $result ? 'sent' : 'failed',
@@ -327,11 +339,8 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 				$replacements[ '{' . $key . '}' ] = $escape ? (string) $escape( (string) $value ) : $value;
 			}
 
-			return str_replace(
-				array_keys( $replacements ),
-				array_values( $replacements ),
-				$template
-			);
+			// 1 回で置換する（strtr）。str_replace に配列を渡すと、置換が順番に何度も行われ、入力値に含まれる {…} が、あとの置換で、もう一度展開されてしまう。
+			return strtr( $template, array_map( 'strval', $replacements ) );
 		}
 
 		/**
@@ -427,6 +436,8 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 			}
 			$from_name = $this->replace_variables( $from_name );
 			$from_name = str_replace( array( "\r", "\n" ), '', $from_name );
+			// 差出人名に入力値を差し込む設定のとき、< > " があると、From ヘッダーが壊れて送信が失敗する（訪問者が通知を止められる）。除く。
+			$from_name = trim( str_replace( array( '<', '>', '"' ), '', $from_name ) );
 
 			$from_email = Shedform_Settings::get( $this->form_id, 'admin_email_from_email' );
 			if ( empty( $from_email ) ) {
@@ -438,6 +449,25 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 			// RFC 2047 MIME エンコードで非 ASCII 文字とヘッダー注入を防止
 			$encoded_name = mb_encode_mimeheader( $from_name, 'UTF-8', 'B', "\r\n" );
 			return sprintf( '%s <%s>', $encoded_name, $from_email );
+		}
+
+		/**
+		 * 「入力内容を載せない」通知の本文（入力値を含まない）。
+		 */
+		private function no_content_body_lines(): string {
+			$lines   = array();
+			$lines[] = sprintf( '送信フォーム: %s', shedform_get_form_title( $this->form_id ) );
+			$lines[] = '送信日時: ' . $this->replace_variables( '{date}' );
+			if ( '' !== $this->serial ) {
+				$lines[] = '受付番号: ' . $this->serial;
+			}
+			$url = $this->submission_id > 0
+				? wp_nonce_url( admin_url( 'admin.php?page=shedform-submissions&action=view&id=' . (int) $this->submission_id ), 'shedform_view_' . (int) $this->submission_id )
+				: admin_url( 'admin.php?page=shedform-submissions' );
+			$lines[] = '';
+			$lines[] = '入力内容は、この通知には含めていません。管理画面の送信履歴で確認してください。';
+			$lines[] = $url;
+			return implode( "\n", $lines ) . "\n";
 		}
 
 		/**

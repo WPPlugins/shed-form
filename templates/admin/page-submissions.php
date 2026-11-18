@@ -62,10 +62,7 @@ if ( 'view' === $action && isset( $_GET['id'] ) ) {
 	$form_title = $form ? $form['title'] : __( '(削除済み)', 'shed-form' );
 
 	// Get fields
-	$fields = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$wpdb->prepare( "SELECT * FROM {$table_sub_fields} WHERE submission_id = %d ORDER BY id ASC", $sub_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table_sub_fields is built from $wpdb->prefix
-		ARRAY_A
-	);
+	$fields = shedform_get_submission_field_rows( (int) $sub_id ); // 読み出し用フィルター（復号など）を通した、項目の行
 
 	// Get memos
 	$memos = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -302,9 +299,18 @@ $join_sql = '';
 if ( '' !== $filter_keyword ) {
 	$join_sql  = " INNER JOIN {$table_sub_fields} sf ON s.id = sf.submission_id";
 	$keyword_like = '%' . $wpdb->esc_like( $filter_keyword ) . '%';
-	$where[]  = '(sf.field_value LIKE %s OR s.serial_number LIKE %s)';
-	$params[] = $keyword_like;
-	$params[] = $keyword_like;
+	$kw_cond  = shedform_filter_keyword_condition(
+		array(
+			'sql'    => '(sf.field_value LIKE %s OR s.serial_number LIKE %s)',
+			'params' => array( $keyword_like, $keyword_like ),
+		),
+		$filter_keyword,
+		'list'
+	);
+	$where[]  = $kw_cond['sql'];
+	foreach ( $kw_cond['params'] as $kw_param ) {
+		$params[] = $kw_param;
+	}
 }
 
 $where_sql = implode( ' AND ', $where );
@@ -354,11 +360,21 @@ $csv_url = add_query_arg( array(
 <div class="wrap">
 	<h1 class="wp-heading-inline"><?php esc_html_e( '送信履歴', 'shed-form' ); ?></h1>
 	<a href="<?php echo esc_url( $csv_url ); ?>" class="page-title-action"><?php esc_html_e( 'CSV出力', 'shed-form' ); ?></a>
+	<?php
+	// 「全件削除」の対象は、絞り込み（ステータス・キーワード・期間）に関係なく、対象のフォームの全件（フォームを選んでいなければ、全フォーム）。確認文に、その範囲を出す。
+	$shedform_scope_total = $filter_form_id > 0
+		? (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table_sub} WHERE form_id = %d", $filter_form_id ) ) // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table_sub is $wpdb->prefix plus a fixed name
+		: (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table_sub}" ); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table_sub is $wpdb->prefix plus a fixed name
+	$shedform_scope_form  = $filter_form_id > 0 ? Shedform_Form_Manager::get( $filter_form_id ) : null;
+	$shedform_scope_label = $shedform_scope_form ? (string) $shedform_scope_form['title'] : __( 'すべてのフォーム', 'shed-form' );
+	?>
 	<button type="button" id="shedform-delete-all-btn"
 		class="page-title-action"
 		style="color:#b32d2e; cursor:pointer; background:none; border:1px solid #b32d2e; border-radius:3px;"
 		data-form-id="<?php echo esc_attr( $filter_form_id ); ?>"
-		data-total="<?php echo esc_attr( $total ); ?>">
+		data-total="<?php echo esc_attr( $total ); ?>"
+		data-scope-total="<?php echo esc_attr( $shedform_scope_total ); ?>"
+		data-scope-label="<?php echo esc_attr( $shedform_scope_label ); ?>">
 		<?php esc_html_e( '全件削除', 'shed-form' ); ?>
 	</button>
 	<hr class="wp-header-end">

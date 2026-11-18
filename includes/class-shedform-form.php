@@ -118,12 +118,20 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			if ( ! empty( $settings['expiry_start'] ) && $now < $settings['expiry_start'] ) {
 				$msg = trim( wp_kses_post( $settings['expiry_before_message'] ?? '' ) );
-				return '' !== $msg ? '<div class="shedform-expiry-message">' . $msg . '</div>' : '';
+				// メッセージが空でも、期限外は、必ず拒否する（空を返すと「期限内」と同じ扱いになり、表示も送信もできてしまう）。
+				if ( '' === $msg ) {
+					$msg = esc_html__( '受付開始前です。', 'shed-form' );
+				}
+				return '<div class="shedform-expiry-message">' . $msg . '</div>';
 			}
 
 			if ( ! empty( $settings['expiry_end'] ) && $now > $settings['expiry_end'] ) {
 				$msg = trim( wp_kses_post( $settings['expiry_after_message'] ?? '' ) );
-				return '' !== $msg ? '<div class="shedform-expiry-message">' . $msg . '</div>' : '';
+				// メッセージが空でも、期限外は、必ず拒否する（空を返すと「期限内」と同じ扱いになり、表示も送信もできてしまう）。
+				if ( '' === $msg ) {
+					$msg = esc_html__( '受付は終了しました。', 'shed-form' );
+				}
+				return '<div class="shedform-expiry-message">' . $msg . '</div>';
 			}
 
 			return '';
@@ -239,16 +247,18 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			// ファイルアップロード処理
 			$rejected_files = array();
-			$uploaded_files = shedform_handle_file_uploads( $fields, $rejected_files );
+			// 条件分岐で非表示のファイル欄は、処理しない（確認画面・メール・DB に含めない設計。改変した送信で、非表示の欄にファイルを付けても、受け付けない）
+			$upload_fields  = array_values( array_filter( $fields, static fn( $f ) => ! in_array( $f['field_key'], $hidden_keys, true ) ) );
+			$uploaded_files = shedform_handle_file_uploads( $upload_fields, $rejected_files );
 
 			// 1 つでも拒否されたファイルがあれば、受け付けた分も捨てて、理由つきで入力画面に戻す
 			$file_upload_errors = array();
-			foreach ( $fields as $_field ) {
+			foreach ( $upload_fields as $_field ) {
 				if ( 'file' !== $_field['field_type'] ) {
 					continue;
 				}
 				$_fkey     = $_field['field_key'];
-				$submitted = ! empty( $_FILES[ $_fkey ]['name'][0] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified upstream
+				$submitted = shedform_file_field_has_upload( $_fkey );
 				if ( ! empty( $rejected_files[ $_fkey ] ) ) {
 					$file_upload_errors[ $_fkey ] = shedform_format_rejected_files( $rejected_files[ $_fkey ] );
 				} elseif ( $submitted && empty( $uploaded_files[ $_fkey ] ) ) {
@@ -289,6 +299,8 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 			// レート制限チェック（送信完了時にカウント増加）
 			if ( shedform_is_rate_limited( $form_id ) ) {
+				// 完了しない場合も、確認画面の途中データ（入力内容）を、すぐに破棄する（期限まで残さない）。
+				Shedform_Session::destroy( sanitize_text_field( wp_unslash( $_POST['shedform_token'] ?? '' ) ) );
 				$rate_msg = __( '送信回数の上限に達しました。しばらくしてから再度お試しください。', 'shed-form' );
 				self::render_input( $form_id, $fields, [ 'general' => $rate_msg ], [], $rows, $settings );
 				return;
@@ -557,7 +569,7 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 				// consent / radio は未選択時に$_POSTに含まれないため常にセット
 				if ( $type === 'consent' || $type === 'radio' ) {
-					$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
+					$data[ $key ] = sanitize_text_field( shedform_posted_string( $key ) );
 					continue;
 				}
 
@@ -574,33 +586,34 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 
 				switch ( $type ) {
 					case 'email':
-						$data[ $key ] = sanitize_email( wp_unslash( $_POST[ $key ] ?? '' ) );
+						// sanitize_email は、形式が違う値を黙って空にし、メール形式のエラーを出せなくする。文字のクリーンアップだけにして、形式は検証（is_email）で確かめる。
+						$data[ $key ] = shedform_clean_text( shedform_posted_string( $key ) );
 						break;
 
 					case 'textarea':
-						$data[ $key ] = mb_substr( shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ), true ), 0, 20000 );
+						$data[ $key ] = mb_substr( shedform_clean_text( shedform_posted_string( $key ), true ), 0, 20000 );
 						break;
 
 					case 'number':
-						$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
+						$data[ $key ] = sanitize_text_field( shedform_posted_string( $key ) );
 						break;
 
 					case 'checkbox':
 						$raw = wp_unslash( $_POST[ $key ] ?? [] );
 						if ( is_array( $raw ) ) {
-							$data[ $key ] = array_map( 'sanitize_text_field', $raw );
+							$data[ $key ] = array_values( array_unique( array_map( 'sanitize_text_field', $raw ) ) ); // 重複した値は数えない（改ざんで、最小・最大のチェック数をすり抜けさせない）
 						} else {
 							$data[ $key ] = [ sanitize_text_field( (string) $raw ) ];
 						}
 						break;
 
 					case 'hidden':
-						$data[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ?? '' ) );
+						$data[ $key ] = sanitize_text_field( shedform_posted_string( $key ) );
 						break;
 
 					default:
 						// 1 行の欄（text・tel・url・date など）。入力は、そのまま保存する（タグの除去・< の変換・%xx の除去をしない）
-						$data[ $key ] = shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ) );
+						$data[ $key ] = shedform_clean_text( shedform_posted_string( $key ) );
 						break;
 				}
 			}
@@ -633,11 +646,11 @@ if ( ! class_exists( 'Shedform_Form' ) ) {
 				}
 
 				if ( $type === 'textarea' ) {
-					$data[ $key ] = mb_substr( shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ), true ), 0, 20000 );
+					$data[ $key ] = mb_substr( shedform_clean_text( shedform_posted_string( $key ), true ), 0, 20000 );
 					continue;
 				}
 
-				$data[ $key ] = shedform_clean_text( wp_unslash( $_POST[ $key ] ?? '' ) );
+				$data[ $key ] = shedform_clean_text( shedform_posted_string( $key ) );
 			}
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 			return $data;

@@ -30,6 +30,18 @@ defined( 'ABSPATH' ) || exit;
 			</tr>
 		</table>
 
+		<h2><?php esc_html_e( 'メール送信履歴の保持期間', 'shed-form' ); ?></h2>
+		<table class="form-table">
+			<tr>
+				<th><label for="shedform-mail-log-retention-days"><?php esc_html_e( '保持期間', 'shed-form' ); ?></label></th>
+				<td>
+					<input type="number" id="shedform-mail-log-retention-days" name="shedform_mail_log_retention_days" min="0" max="<?php echo esc_attr( SHEDFORM_RETENTION_MAX_DAYS ); ?>" step="1" class="small-text" value="<?php echo esc_attr( (string) ( (int) get_option( 'shedform_mail_log_retention_days', 0 ) ) ); ?>" data-shedform-retention="mail"> <?php esc_html_e( '日', 'shed-form' ); ?>
+					<p class="description"><?php esc_html_e( '0（または空）は、無期限（既定）。日数を指定すると、それより古いメール送信履歴を、1 日 1 回の定期処理で自動削除します。削除したデータは、元に戻せません。', 'shed-form' ); ?></p>
+					<p class="description shedform-retention-note" style="color:#b32d2e;"></p>
+				</td>
+			</tr>
+		</table>
+
 		<h2><?php esc_html_e( 'クレジット表示', 'shed-form' ); ?></h2>
 		<table class="form-table">
 			<tr>

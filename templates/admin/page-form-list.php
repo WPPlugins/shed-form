@@ -5,6 +5,7 @@
  * @var array $forms Array of form data arrays (id, title, status, created_at, updated_at).
  */
 defined( 'ABSPATH' ) || exit;
+global $wpdb;
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template file included from admin callback; variables are scoped to this view
 ?>
 <div class="wrap">
@@ -74,6 +75,7 @@ defined( 'ABSPATH' ) || exit;
 							<span class="trash">
 								<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=shedform-forms&action=delete&form_id=' . (int) $form['id'] ), 'shedform_delete_form_' . (int) $form['id'] ) ); ?>"
 								   class="shedform-delete-form"
+								   data-submissions="<?php echo esc_attr( (string) (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}shedform_submissions WHERE form_id = %d", (int) $form['id'] ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is $wpdb->prefix plus a fixed name ?>"
 								   style="color:#b32d2e;">
 									<?php esc_html_e( '削除', 'shed-form' ); ?>
 								</a>

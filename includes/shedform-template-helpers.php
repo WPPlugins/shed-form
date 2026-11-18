@@ -434,8 +434,61 @@ function shedform_render_confirm_field( array $field, array $values ): string {
 	}
 
 	if ( $field['field_type'] === 'textarea' ) {
-		return '<div class="shedform-confirm-value">' . nl2br( esc_html( $display ) ) . '</div>';
+		return '<div class="shedform-confirm-value">' . nl2br( htmlspecialchars( (string) $display, ENT_QUOTES, "UTF-8", true ) ) . '</div>';
 	}
 
-	return '<div class="shedform-confirm-value">' . esc_html( $display ) . '</div>';
+	return '<div class="shedform-confirm-value">' . htmlspecialchars( (string) $display, ENT_QUOTES, "UTF-8", true ) . '</div>';
 }
+
+/**
+ * Turnstile のウィジェットを出力する（Shed Turnstile の公開 API を使う）。
+ *
+ * @param array  $settings フォームの設定（turnstile_theme・turnstile_size）
+ * @param string $wrap     'tr' = テーブル型の行として出力、'div' = そのまま出力
+ */
+function shedform_render_turnstile_widget( array $settings, string $wrap = 'div' ): void {
+	if ( ! function_exists( 'shedturn_enqueue_script' ) ) {
+		return;
+	}
+	shedturn_enqueue_script();
+	if ( 'tr' === $wrap ) {
+		echo '<tr class="shedform-turnstile-row"><td colspan="2">';
+	}
+	?>
+	<div class="wst-turnstile shedform-turnstile">
+		<div class="cf-turnstile"
+			data-sitekey="<?php echo esc_attr( shedturn_get_site_key() ); ?>"
+			data-theme="<?php echo esc_attr( $settings['turnstile_theme'] ?? 'auto' ); ?>"
+			data-size="<?php echo esc_attr( $settings['turnstile_size'] ?? 'normal' ); ?>"
+			data-callback="shedform_turnstile_ready"
+		></div>
+	</div>
+	<?php
+	if ( 'tr' === $wrap ) {
+		echo '</td></tr>';
+	}
+}
+
+/**
+ * 「同意チェックボックスの後」に Turnstile を出す行の ID（0 = 出さない。送信ボタンの直前に出す）。
+ *
+ * @param array  $rows          行（DB行）の一覧（表示順）
+ * @param array  $fields_by_row row_id => 項目の一覧
+ * @param string $position      設定 turnstile_position
+ */
+function shedform_turnstile_after_row_id( array $rows, array $fields_by_row, string $position ): int {
+	if ( 'after_consent' !== $position ) {
+		return 0;
+	}
+	$found = 0;
+	foreach ( $rows as $row ) {
+		$row_id = (int) ( $row['id'] ?? 0 );
+		foreach ( (array) ( $fields_by_row[ $row_id ] ?? array() ) as $f ) {
+			if ( 'consent' === ( $f['field_type'] ?? '' ) ) {
+				$found = $row_id; // 最後の同意の行
+			}
+		}
+	}
+	return $found;
+}
+
