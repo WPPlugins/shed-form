@@ -179,6 +179,11 @@ if ( $shedform_style_parts ) {
 		<?php endif;
 	endif; ?>
 
+	<?php if ( ! empty( $confirm_error ) ) : ?>
+		<div class="shedform-error-general">
+			<p><?php echo esc_html( $confirm_error ); ?></p>
+		</div>
+	<?php endif; ?>
 	<div class="shedform-actions">
 		<form method="post" action="" class="shedform-action-back">
 			<?php wp_nonce_field( 'shedform_confirm_' . $form_id, 'shedform_nonce' ); ?>

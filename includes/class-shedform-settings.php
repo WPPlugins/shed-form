@@ -230,7 +230,7 @@ if ( ! class_exists( 'Shedform_Settings' ) ) {
 				'turnstile_position'     => 'before_submit',
 				'turnstile_theme'        => 'auto',
 				'turnstile_size'         => 'normal',
-				'error_turnstile'        => 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。',
+				'error_turnstile'        => 'セキュリティの確認ができませんでした。お手数ですが、もう一度「確認」ボタンを押してください。',
 				'error_position'         => 'hybrid',
 				'btn_confirm'            => '確認画面へ',
 				'btn_submit'             => '送信する',

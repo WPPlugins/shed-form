@@ -1434,8 +1434,12 @@
             var serialDigits = document.getElementById('shedform-serial-digits');
             if (serialDigits) data.settings.serial_digits = serialDigits.value;
 
+            // 「次の受付番号」は、開いたときの値（data-orig）も送る。変えたときだけ保存される（古い画面で番号を巻き戻さない）
             var serialNext = document.getElementById('shedform-serial-next');
-            if (serialNext) data.settings.serial_next = serialNext.value;
+            if (serialNext) {
+                data.settings.serial_next = serialNext.value;
+                if (serialNext.dataset && typeof serialNext.dataset.orig !== 'undefined') data.settings.serial_next_orig = serialNext.dataset.orig;
+            }
 
             // Button labels
             var btnKeys = ['btn_confirm', 'btn_submit', 'btn_back'];
@@ -1536,11 +1540,17 @@
 
             // 送信したタイトル（完了時の入力欄の値ではなく、送った値で上部の表示を合わせる）
             var sentTitle = titleEl ? titleEl.value.trim() : '';
+            var serialNextEl = document.getElementById('shedform-serial-next');
+            var sentSerialNext = serialNextEl ? serialNextEl.value : null;
             shedform_admin_ajax('shedform_save_settings', data, function (json) {
                 shedform_show_save_result(settingsBtn, json.success);
                 // 基本設定でタイトルを保存したときは、上部の表示も合わせる
                 if (json.success && sentTitle !== '') {
                     shedform_title_apply(sentTitle);
+                }
+                // 保存した「次の受付番号」を、開いたときの値として持ち直す（続けて保存しても巻き戻さない）
+                if (json.success && sentSerialNext !== null && serialNextEl && serialNextEl.dataset) {
+                    serialNextEl.dataset.orig = sentSerialNext;
                 }
             });
         }

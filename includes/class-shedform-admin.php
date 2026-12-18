@@ -728,9 +728,14 @@ if ( ! class_exists( 'Shedform_Admin' ) ) {
 			}
 
 			// 受付番号スタート位置（UI は「次の受付番号 N」で受け取り、内部は「発番済み N-1」で保存）
+			// 画面の値を変えたときだけ書く（開いたあとに送信が入ったときに、古い値で巻き戻さない）。
+			// serial_next_orig が無い（古い JS）ときは、今までどおり書く。
 			if ( isset( $settings['serial_next'] ) ) {
 				$serial_next = max( 1, absint( $settings['serial_next'] ) );
-				Shedform_Settings::set( $form_id, 'serial_current', (string) ( $serial_next - 1 ) );
+				$serial_orig = isset( $settings['serial_next_orig'] ) ? max( 1, absint( $settings['serial_next_orig'] ) ) : 0;
+				if ( 0 === $serial_orig || $serial_orig !== $serial_next ) {
+					Shedform_Settings::set( $form_id, 'serial_current', (string) ( $serial_next - 1 ) );
+				}
 			}
 
 			// Error message settings.

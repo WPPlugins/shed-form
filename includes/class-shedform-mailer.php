@@ -17,6 +17,9 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 		/** @var string 採番されたシリアル番号（空の場合あり） */
 		private string $serial;
 
+		/** @var bool 受付番号を使う設定なのに、番号を付けられなかったか（DB のエラー） */
+		private bool $serial_failed = false;
+
 		/** @var int|null 送信履歴ID（紐付け用） */
 		private ?int $submission_id = null;
 
@@ -408,22 +411,57 @@ if ( ! class_exists( 'Shedform_Mailer' ) ) {
 			$prefix  = Shedform_Settings::get( $this->form_id, 'serial_prefix' ) ?: 'FORM';
 			$digits  = (int) ( Shedform_Settings::get( $this->form_id, 'serial_digits' ) ?: 6 );
 
-			// アトミック更新で Race Condition を防止
+			// 1 増やした値を、同じ UPDATE の中で、この接続だけの値として受け取る（LAST_INSERT_ID( expr )）。
+			// 増やす処理と読む処理を分けると、同時の送信で、同じ番号を読むため。
 			global $wpdb;
-			$table = $wpdb->prefix . 'shedform_form_settings';
-			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->prepare(
-					"UPDATE {$table} SET setting_value = setting_value + 1 WHERE form_id = %d AND setting_key = 'serial_current'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
-					$this->form_id
-				)
+			$table  = $wpdb->prefix . 'shedform_form_settings';
+			$update = $wpdb->prepare(
+				"UPDATE {$table} SET setting_value = LAST_INSERT_ID( GREATEST( COALESCE( CAST( setting_value AS SIGNED ), 0 ), 0 ) + 1 ) WHERE form_id = %d AND setting_key = 'serial_current'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
+				$this->form_id
 			);
-			// DB直接更新でキャッシュが古くなるため無効化してから再取得
+			$rows = $wpdb->query( $update ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $update is built with $wpdb->prepare() above
+			if ( 0 === $rows ) {
+				// 番号の行が無い（取り込んだフォームなど）。無いときだけ作る（ほかの送信が先に作った行は上書きしない）。
+				$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- prepared; $table is built from $wpdb->prefix
+					$wpdb->prepare(
+						"INSERT IGNORE INTO {$table} ( form_id, setting_key, setting_value ) VALUES ( %d, 'serial_current', '0' )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is built from $wpdb->prefix
+						$this->form_id
+					)
+				);
+				$rows = $wpdb->query( $update ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $update is built with $wpdb->prepare() above
+			}
+			// DB直接更新でキャッシュが古くなるため無効化する
 			Shedform_Settings::invalidate( $this->form_id );
-			$next = (int) Shedform_Settings::get( $this->form_id, 'serial_current' );
+
+			if ( 1 !== $rows ) {
+				// DB のエラー。増えたかどうか分からない番号は出さない（送信は、呼び出し側で受け付けない）。
+				$this->serial_failed = true;
+				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+					error_log( '[Shed Form] 受付番号を付けられませんでした。form_id: ' . $this->form_id ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				}
+				return '';
+			}
+
+			$next = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( $next <= 0 ) {
+				// 増えたことは確か。読み書きを振り分ける DB などで受け取れないときは、今までどおり読み直す。
+				$next = (int) Shedform_Settings::get( $this->form_id, 'serial_current' );
+			}
+			if ( $next <= 0 ) {
+				$this->serial_failed = true;
+				return '';
+			}
 
 			$number_part = str_pad( (string) $next, $digits, '0', STR_PAD_LEFT );
 
 			return $prefix . '-' . $number_part;
+		}
+
+		/**
+		 * 受付番号を使う設定なのに、番号を付けられなかったか
+		 */
+		public function serial_failed(): bool {
+			return $this->serial_failed;
 		}
 
 		/**

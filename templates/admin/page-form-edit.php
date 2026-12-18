@@ -1036,6 +1036,7 @@ $column_counts = array(
 						<td>
 							<input type="number" id="shedform-serial-next" name="serial_next"
 								value="<?php echo esc_attr( (int) ( $settings['serial_current'] ?? '0' ) + 1 ); ?>"
+								data-orig="<?php echo esc_attr( (int) ( $settings['serial_current'] ?? '0' ) + 1 ); ?>"
 								min="1" style="width:120px;">
 							<p class="description"><?php esc_html_e( '次回送信時に採番される番号（1以上）。変更すると以降の番号が変わります。', 'shed-form' ); ?></p>
 						</td>

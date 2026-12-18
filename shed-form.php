@@ -3,7 +3,7 @@
  * Plugin Name: Shed Form
  * Plugin URI:  https://wpshed.jp/plugins/shed-form/
  * Description: 確認画面付き・営業メール自動ブロック対応のお問い合わせフォームプラグイン
- * Version:     1.15.0
+ * Version:     1.16.0
  * Author:      WP Shed
  * Author URI:  https://wpshed.jp
  * License:     GPL-2.0-or-later
@@ -16,7 +16,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHEDFORM_VERSION', '1.15.0' );
+define( 'SHEDFORM_VERSION', '1.16.0' );
+// 1.15.0 までの Turnstile のエラーの既定の文（1.16.0 で変えた。保存されたままのフォームを新しい文に移すため）
+define( 'SHEDFORM_TURNSTILE_ERROR_OLD', 'セキュリティ検証に失敗しました。ページを再読み込みしてやり直してください。' );
 // 拡張ポイント（アドオン用のフィルター・アクション）の版。アドオンは、これで、必要な拡張ポイントがあるかを判定する。
 define( 'SHEDFORM_EXTENSION_API', 3 );
 define( 'SHEDFORM_DIR', plugin_dir_path( __FILE__ ) );
@@ -192,6 +194,16 @@ function shedform_create_tables(): void {
 
 // マイグレーション処理
 function shedform_run_migrations( string $from ): void {
+	// 1.16.0: Turnstile のエラーの既定の文を変えた（転送して出すため、「再読み込みして」では、同じ文がまた出る）。初めの文のままのフォームだけ書き換える。
+	if ( version_compare( $from, '1.16.0', '<' ) && '0' !== $from ) {
+		global $wpdb;
+		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prefix . 'shedform_form_settings',
+			array( 'setting_value' => __( 'セキュリティの確認ができませんでした。お手数ですが、もう一度「確認」ボタンを押してください。', 'shed-form' ) ),
+			array( 'setting_key' => 'error_turnstile', 'setting_value' => SHEDFORM_TURNSTILE_ERROR_OLD )
+		);
+	}
+
 	// 1.14.0: メール履歴に、差出人（from_header）と返信先（reply_to）の列を足す（再送で、元の差出人・返信先を復元するため）。dbDelta が列を追加する。
 	if ( version_compare( $from, '1.14.0', '<' ) ) {
 		shedform_create_tables();
@@ -403,6 +415,10 @@ function shedform_init(): void {
 	require_once SHEDFORM_DIR . 'includes/shedform-preview.php';
 
 	add_shortcode( 'shedform_form', [ 'Shedform_Form', 'shortcode' ] );
+	// 送信のあと、同じページへ転送して画面を出す（PRG。ブラウザの「戻る」で再送信の確認を出さない）。
+	// 会員制・パスワード・ほかのプラグインの転送のあとで動かすため、優先度は 999。
+	add_action( 'template_redirect', [ 'Shedform_Form', 'maybe_send_view_headers' ], 999 );
+	add_action( 'template_redirect', [ 'Shedform_Form', 'maybe_handle_post' ], 999 );
 	// 確認画面などの出力が、WordPress の記号の自動整形（10x20 → 10×20、-- → —、... → … など）で、入力と違う表示にならないようにする。
 	add_filter( 'no_texturize_shortcodes', static function ( $shortcodes ) {
 		$shortcodes   = is_array( $shortcodes ) ? $shortcodes : array();
